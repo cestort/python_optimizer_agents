@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-PLANTILLA = Path(os.environ.get("PREPARADOR_PLANTILLA") or (Path(os.environ.get("AGENTES_CLAUDE") or Path(__file__).resolve().parents[2] / "claude")) / "skills" /
+PLANTILLA = Path(os.environ.get("PREPARADOR_PLANTILLA") or (Path(os.environ.get("AGENTES_CLAUDE") or Path(__file__).resolve().parents[2])) / "skills" /
                  "preparador-codigo" / "plantilla_adaptador" / "adaptador_servidor.py")
 
 

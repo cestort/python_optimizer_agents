@@ -4,7 +4,7 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 # Copia de la verificación independiente del preparador.py (verificador del bloque A). Cambios: la herramienta sale de
 # CASOS_HERRAMIENTAS (por defecto la nueva), los casos van a regresion/casos_servicios/, y al final un juicio por caso.
-HERR = Path(os.environ.get("CASOS_HERRAMIENTAS") or AQUI.parents[3] / "claude" / "skills" / "preparador-codigo" / "herramientas") / "comprobar_servicios.py"
+HERR = Path(os.environ.get("CASOS_HERRAMIENTAS") or AQUI.parents[3] / "skills" / "preparador-codigo" / "herramientas") / "comprobar_servicios.py"
 # --- Portado al repositorio público: máquina simulada (maquina_simulada.py), salida en una carpeta temporal y la
 # lista de contenedores protegidos de la máquina simulada en CONTENEDORES_PROTEGIDOS.
 import tempfile as _tempfile

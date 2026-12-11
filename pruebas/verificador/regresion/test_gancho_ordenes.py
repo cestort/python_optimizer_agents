@@ -12,7 +12,7 @@ import pytest
 
 from casos_gancho_ordenes import GANCHO_NUEVO, HERR, PY, correr, escapes_nuevos
 
-C = Path(os.environ.get("AGENTES_CLAUDE") or Path(__file__).resolve().parents[3] / "claude")
+C = Path(os.environ.get("AGENTES_CLAUDE") or Path(__file__).resolve().parents[3])
 
 
 def test_cero_escapes_y_ninguna_legitima_bloqueada():

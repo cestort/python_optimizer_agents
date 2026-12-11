@@ -20,7 +20,7 @@ import pytest
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 CASOS = os.path.join(AQUI, "casos_verificador")
-HERR = os.path.normpath(os.path.join(os.environ.get("AGENTES_CLAUDE") or os.path.join(AQUI, "..", "..", "claude"),
+HERR = os.path.normpath(os.path.join(os.environ.get("AGENTES_CLAUDE") or os.path.join(AQUI, "..", ".."),
                                      "skills", "red-de-pruebas", "herramientas"))
 BANCO = os.path.normpath(os.path.join(AQUI, "..", "miniapps"))
 OBJ = ["borde", "lista", "secuencia", "verdad", "entero", "dicc", "falla", "interna", "externa", "cuenta", "punto",

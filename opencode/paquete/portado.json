@@ -1,0 +1,566 @@
+{
+ "raiz_skills": null,
+ "huella_origen": "bf884677e166",
+ "agentes": {
+  "preparador-codigo": {
+   "tools_claude": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Write",
+    "Edit",
+    "Bash",
+    "PowerShell",
+    "Skill"
+   ],
+   "sin_equivalente": [],
+   "permisos": [
+    {
+     "action": "*",
+     "resource": "*",
+     "effect": "deny",
+     "motivo": "lo que no está en tools: de Claude Code, denegado"
+    },
+    {
+     "action": "read",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "de tools: (Read)"
+    },
+    {
+     "action": "glob",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "de tools: (Glob)"
+    },
+    {
+     "action": "grep",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "de tools: (Grep)"
+    },
+    {
+     "action": "edit",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "de tools: (Write, Edit)"
+    },
+    {
+     "action": "shell",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "de tools: (Bash, PowerShell)"
+    },
+    {
+     "action": "skill",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "de tools: (Skill)"
+    },
+    {
+     "action": "external_directory",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "las skills y la carpeta de resultados están fuera del proyecto"
+    },
+    {
+     "action": "shell",
+     "resource": "git push *",
+     "effect": "deny",
+     "motivo": "nunca push"
+    },
+    {
+     "action": "shell",
+     "resource": "git commit *",
+     "effect": "deny",
+     "motivo": "sin commit (norma del agente)"
+    },
+    {
+     "action": "subagent",
+     "resource": "*",
+     "effect": "deny",
+     "motivo": "los agentes no lanzan agentes (profundidad 1)"
+    },
+    {
+     "action": "question",
+     "resource": "*",
+     "effect": "deny",
+     "motivo": "corre en segundo plano: no hay a quién preguntar"
+    },
+    {
+     "action": "webfetch",
+     "resource": "*",
+     "effect": "deny",
+     "motivo": "nada a servicios externos"
+    },
+    {
+     "action": "websearch",
+     "resource": "*",
+     "effect": "deny",
+     "motivo": "nada a servicios externos"
+    }
+   ],
+   "descartado": []
+  },
+  "red-de-pruebas": {
+   "tools_claude": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Write",
+    "Edit",
+    "Bash",
+    "PowerShell",
+    "Skill"
+   ],
+   "sin_equivalente": [],
+   "permisos": [
+    {
+     "action": "*",
+     "resource": "*",
+     "effect": "deny",
+     "motivo": "lo que no está en tools: de Claude Code, denegado"
+    },
+    {
+     "action": "read",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "de tools: (Read)"
+    },
+    {
+     "action": "glob",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "de tools: (Glob)"
+    },
+    {
+     "action": "grep",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "de tools: (Grep)"
+    },
+    {
+     "action": "edit",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "de tools: (Write, Edit)"
+    },
+    {
+     "action": "shell",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "de tools: (Bash, PowerShell)"
+    },
+    {
+     "action": "skill",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "de tools: (Skill)"
+    },
+    {
+     "action": "external_directory",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "las skills y la carpeta de resultados están fuera del proyecto"
+    },
+    {
+     "action": "shell",
+     "resource": "git push *",
+     "effect": "deny",
+     "motivo": "nunca push"
+    },
+    {
+     "action": "shell",
+     "resource": "git commit *",
+     "effect": "deny",
+     "motivo": "sin commit (norma del agente)"
+    },
+    {
+     "action": "subagent",
+     "resource": "*",
+     "effect": "deny",
+     "motivo": "los agentes no lanzan agentes (profundidad 1)"
+    },
+    {
+     "action": "question",
+     "resource": "*",
+     "effect": "deny",
+     "motivo": "corre en segundo plano: no hay a quién preguntar"
+    },
+    {
+     "action": "webfetch",
+     "resource": "*",
+     "effect": "deny",
+     "motivo": "nada a servicios externos"
+    },
+    {
+     "action": "websearch",
+     "resource": "*",
+     "effect": "deny",
+     "motivo": "nada a servicios externos"
+    }
+   ],
+   "descartado": []
+  },
+  "verificador-codigo": {
+   "tools_claude": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Write",
+    "Bash",
+    "Skill"
+   ],
+   "sin_equivalente": [],
+   "permisos": [
+    {
+     "action": "*",
+     "resource": "*",
+     "effect": "deny",
+     "motivo": "lo que no está en tools: de Claude Code, denegado"
+    },
+    {
+     "action": "read",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "de tools: (Read)"
+    },
+    {
+     "action": "glob",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "de tools: (Glob)"
+    },
+    {
+     "action": "grep",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "de tools: (Grep)"
+    },
+    {
+     "action": "shell",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "de tools: (Bash)"
+    },
+    {
+     "action": "skill",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "de tools: (Skill)"
+    },
+    {
+     "action": "read",
+     "resource": "*.env",
+     "effect": "deny",
+     "motivo": "nunca secretos (lo que lee sale hacia el modelo)"
+    },
+    {
+     "action": "read",
+     "resource": "*/.env*",
+     "effect": "deny",
+     "motivo": "nunca secretos (lo que lee sale hacia el modelo)"
+    },
+    {
+     "action": "read",
+     "resource": "*.pem",
+     "effect": "deny",
+     "motivo": "nunca secretos (lo que lee sale hacia el modelo)"
+    },
+    {
+     "action": "read",
+     "resource": "*.key",
+     "effect": "deny",
+     "motivo": "nunca secretos (lo que lee sale hacia el modelo)"
+    },
+    {
+     "action": "read",
+     "resource": "*.p12",
+     "effect": "deny",
+     "motivo": "nunca secretos (lo que lee sale hacia el modelo)"
+    },
+    {
+     "action": "read",
+     "resource": "*.pfx",
+     "effect": "deny",
+     "motivo": "nunca secretos (lo que lee sale hacia el modelo)"
+    },
+    {
+     "action": "read",
+     "resource": "*/id_*",
+     "effect": "deny",
+     "motivo": "nunca secretos (lo que lee sale hacia el modelo)"
+    },
+    {
+     "action": "read",
+     "resource": "*secret*",
+     "effect": "deny",
+     "motivo": "nunca secretos (lo que lee sale hacia el modelo)"
+    },
+    {
+     "action": "read",
+     "resource": "*credentials*",
+     "effect": "deny",
+     "motivo": "nunca secretos (lo que lee sale hacia el modelo)"
+    },
+    {
+     "action": "read",
+     "resource": "*/secretos/*",
+     "effect": "deny",
+     "motivo": "nunca secretos (lo que lee sale hacia el modelo)"
+    },
+    {
+     "action": "read",
+     "resource": "*/secrets/*",
+     "effect": "deny",
+     "motivo": "nunca secretos (lo que lee sale hacia el modelo)"
+    },
+    {
+     "action": "read",
+     "resource": "*/.ssh/*",
+     "effect": "deny",
+     "motivo": "nunca secretos (lo que lee sale hacia el modelo)"
+    },
+    {
+     "action": "read",
+     "resource": "*/.gnupg/*",
+     "effect": "deny",
+     "motivo": "nunca secretos (lo que lee sale hacia el modelo)"
+    },
+    {
+     "action": "read",
+     "resource": "*/.aws/*",
+     "effect": "deny",
+     "motivo": "nunca secretos (lo que lee sale hacia el modelo)"
+    },
+    {
+     "action": "read",
+     "resource": "*/.git/config",
+     "effect": "deny",
+     "motivo": "nunca secretos (lo que lee sale hacia el modelo)"
+    },
+    {
+     "action": "edit",
+     "resource": "*/verificacion/*",
+     "effect": "allow",
+     "motivo": "Write solo para mediciones, capturas e informe (carpeta de resultados)"
+    },
+    {
+     "action": "edit",
+     "resource": "*/Temp/verif*",
+     "effect": "allow",
+     "motivo": "Write solo para mediciones, capturas e informe (carpeta de resultados)"
+    },
+    {
+     "action": "edit",
+     "resource": "/tmp/verif*",
+     "effect": "allow",
+     "motivo": "Write solo para mediciones, capturas e informe (carpeta de resultados)"
+    },
+    {
+     "action": "external_directory",
+     "resource": "*",
+     "effect": "allow",
+     "motivo": "las skills y la carpeta de resultados están fuera del proyecto"
+    },
+    {
+     "action": "shell",
+     "resource": "git push *",
+     "effect": "deny",
+     "motivo": "nunca push"
+    },
+    {
+     "action": "shell",
+     "resource": "git commit *",
+     "effect": "deny",
+     "motivo": "sin commit (norma del agente)"
+    },
+    {
+     "action": "subagent",
+     "resource": "*",
+     "effect": "deny",
+     "motivo": "los agentes no lanzan agentes (profundidad 1)"
+    },
+    {
+     "action": "question",
+     "resource": "*",
+     "effect": "deny",
+     "motivo": "corre en segundo plano: no hay a quién preguntar"
+    },
+    {
+     "action": "webfetch",
+     "resource": "*",
+     "effect": "deny",
+     "motivo": "nada a servicios externos"
+    },
+    {
+     "action": "websearch",
+     "resource": "*",
+     "effect": "deny",
+     "motivo": "nada a servicios externos"
+    }
+   ],
+   "descartado": [
+    "hooks"
+   ]
+  }
+ },
+ "skills": {
+  "preparador-codigo": {
+   "ficheros": 22,
+   "transformados": 2
+  },
+  "red-de-pruebas": {
+   "ficheros": 15,
+   "transformados": 1
+  },
+  "verificador-codigo": {
+   "ficheros": 16,
+   "transformados": 1
+  },
+  "flujo-codigo": {
+   "ficheros": 1,
+   "transformados": 1
+  }
+ },
+ "parches": {
+  "agente-verificador-codigo": [
+   {
+    "op": "tramo",
+    "ancla": "Cómo ejecutas órdenes (el gancho `ordenes_permitidas.py`|||estas formas valen ig",
+    "aplicado": true
+   },
+   {
+    "op": "sustituir",
+    "ancla": "El gancho los niega en `read`, `grep`, `glob` y en `cat`/`head`/`diff`.",
+    "aplicado": true
+   },
+   {
+    "op": "sustituir",
+    "ancla": "Si el gancho bloquea algo, usa la herramienta que",
+    "aplicado": true
+   }
+  ],
+  "preparador-codigo": [
+   {
+    "op": "tramo",
+    "ancla": "después la completa, en|||segundo plano.",
+    "aplicado": true
+   }
+  ],
+  "verificador-codigo": [
+   {
+    "op": "sustituir",
+    "ancla": "## Cómo ejecutas órdenes (gancho PreToolUse, deniega por defecto)",
+    "aplicado": true
+   },
+   {
+    "op": "tramo",
+    "ancla": "El agente lleva el gancho `ordenes_permitidas.py`|||Sigue estas formas aunque no",
+    "aplicado": true
+   },
+   {
+    "op": "tramo",
+    "ancla": "  El gancho niega `.env*`|||Si para comprobar algo hace falta un secreto, es",
+    "aplicado": true
+   },
+   {
+    "op": "quitar-seccion",
+    "ancla": "## El gancho Stop `fin_sin_pruebas.py` es un recordatorio, no una barrera",
+    "aplicado": true
+   }
+  ],
+  "flujo-codigo": [
+   {
+    "op": "parrafo",
+    "ancla": "**Rutas.** `<skills>` es la carpeta padre de esta skill",
+    "aplicado": true
+   },
+   {
+    "op": "sustituir",
+    "ancla": "Lanza en segundo plano y no dupliques el trabajo de un agente mientras corre.",
+    "aplicado": true
+   },
+   {
+    "op": "sustituir",
+    "ancla": "- su transcripción (`~/.claude/projects/<proyecto>/<sesión>.jsonl`) o un registr",
+    "aplicado": true
+   },
+   {
+    "op": "quitar-seccion",
+    "ancla": "## 7. Los ganchos",
+    "aplicado": true
+   }
+  ]
+ },
+ "reglas": {
+  "plugin-nombre": {
+   "agents/preparador-codigo.md": 1,
+   "agents/red-de-pruebas.md": 1,
+   "agents/verificador-codigo.md": 1
+  },
+  "lista-herramientas": {
+   "agents/verificador-codigo.md": 2,
+   "skills/verificador-codigo/SKILL.md": 4
+  },
+  "write-solo": {
+   "agents/verificador-codigo.md": 1
+  },
+  "claude-code": {
+   "skills/preparador-codigo/LEEME.md": 1,
+   "skills/flujo-codigo/SKILL.md": 2
+  },
+  "plugin-parrafo": {
+   "skills/flujo-codigo/SKILL.md": 1
+  },
+  "ruta-skill-hermana": {
+   "skills/flujo-codigo/SKILL.md": 1
+  }
+ },
+ "sin_traducir": [],
+ "faltan": [],
+ "resueltos_por_parche": [
+  {
+   "fichero": "skills/preparador-codigo/SKILL.md",
+   "linea": 260,
+   "tipo": "segundo plano (revisar a mano si habla de lanzar agentes) — resuelto por el parche",
+   "texto": "segundo plano."
+  },
+  {
+   "fichero": "skills/flujo-codigo/SKILL.md",
+   "linea": 20,
+   "tipo": "ruta .claude — resuelto por el parche",
+   "texto": "`flujo-codigo/`): `~/.claude/skills` con la copia a mano; con el plugin, la carpeta `skills/` del plugin"
+  },
+  {
+   "fichero": "skills/flujo-codigo/SKILL.md",
+   "linea": 21,
+   "tipo": "ruta .claude — resuelto por el parche",
+   "texto": "(`~/.claude/plugins/cache/python-optimizer-agents/python-optimizer/<versión>/skills`). El `requisitos.txt` del venv de"
+  },
+  {
+   "fichero": "skills/flujo-codigo/SKILL.md",
+   "linea": 93,
+   "tipo": "segundo plano (revisar a mano si habla de lanzar agentes) — resuelto por el parche",
+   "texto": "Lanza en segundo plano y no dupliques el trabajo de un agente mientras corre. **Como mucho dos procesos pesados a la"
+  },
+  {
+   "fichero": "skills/flujo-codigo/SKILL.md",
+   "linea": 166,
+   "tipo": "ruta .claude — resuelto por el parche",
+   "texto": "- su transcripción (`~/.claude/projects/<proyecto>/<sesión>.jsonl`) o un registro de órdenes: git no guarda"
+  },
+  {
+   "fichero": "skills/flujo-codigo/SKILL.md",
+   "linea": 260,
+   "tipo": "ruta .claude — resuelto por el parche",
+   "texto": "agente. Se instala en `~/.claude/ganchos/` (ver el README)."
+  },
+  {
+   "fichero": "skills/flujo-codigo/SKILL.md",
+   "linea": 263,
+   "tipo": "ruta .claude — resuelto por el parche",
+   "texto": "`PYTHON_OPTIMIZER_BARRERA=1` en el entorno de la sesión (la clave `env` del `.claude/settings.json` del"
+  }
+ ]
+}

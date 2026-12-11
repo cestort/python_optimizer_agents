@@ -22,7 +22,7 @@ import tempfile
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-C = Path(os.environ.get("AGENTES_CLAUDE") or AQUI.parents[2] / "claude")
+C = Path(os.environ.get("AGENTES_CLAUDE") or AQUI.parents[2])
 GANCHO_NUEVO = C / "ganchos" / "ordenes_permitidas.py"
 HERR = (C / "skills" / "verificador-codigo" / "herramientas").as_posix()
 PY = Path(sys.executable).as_posix()

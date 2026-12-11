@@ -7,8 +7,9 @@ Uso (con el Python del venv de las herramientas, instalado desde requisitos.txt)
   python pruebas/correr.py red -- -k oro -x        con argumentos para pytest
 
 Variables:
-  AGENTES_CLAUDE      la carpeta con skills/ y ganchos/ que se prueba. Por defecto, claude/ de este repositorio; con
-                      AGENTES_CLAUDE=~/.claude se prueba una instalación.
+  AGENTES_CLAUDE      la carpeta con agents/, skills/ y ganchos/ que se prueba. Por defecto, la raíz de este
+                      repositorio; con AGENTES_CLAUDE=~/.claude se prueba una copia a mano, y con la carpeta del
+                      plugin (~/.claude/plugins/cache/python-optimizer-agents/python-optimizer/<versión>), el plugin.
   AUTOPRUEBA_PUERTO   el puerto del servidor de escucha de las autopruebas del corte de red (por defecto 9031).
 
 Las pruebas usan los puertos 9031-9035 de 127.0.0.1 y carpetas temporales. Ninguna se conecta a un servicio real.
@@ -43,7 +44,7 @@ def main(argv: list[str]) -> int:
         return 2
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8")
     env.setdefault("AUTOPRUEBA_PUERTO", "9031")
-    print(f"skills que se prueban: {env.get('AGENTES_CLAUDE') or AQUI.parent / 'claude'}", flush=True)
+    print(f"agentes, skills y ganchos que se prueban: {env.get('AGENTES_CLAUDE') or AQUI.parent}", flush=True)
     resultados = {}
     for carpeta in elegidas:
         d = AQUI / carpeta

@@ -1,0 +1,23 @@
+{
+  "name": "python-optimizer",
+  "version": "0.1.0",
+  "description": "AI agents that change Python code (Flask, Django, FastAPI) without breaking what works: a preparer, a test net that pins current behaviour, and an independent verifier that re-measures every change. / Agentes que cambian código Python (Flask, Django, FastAPI) sin romper lo que funciona: preparador, red de pruebas que fija el comportamiento actual y un verificador independiente que vuelve a medir cada cambio.",
+  "author": {
+    "name": "cestort",
+    "url": "https://github.com/cestort"
+  },
+  "homepage": "https://github.com/cestort/python_optimizer_agents",
+  "repository": "https://github.com/cestort/python_optimizer_agents",
+  "license": "MIT",
+  "keywords": [
+    "python",
+    "django",
+    "flask",
+    "fastapi",
+    "refactoring",
+    "testing",
+    "characterization-tests",
+    "mutation-testing",
+    "verification"
+  ]
+}

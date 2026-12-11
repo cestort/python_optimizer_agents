@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-C = Path(os.environ.get("AGENTES_CLAUDE") or Path(__file__).resolve().parents[2] / "claude")  # skills/ y ganchos/
+C = Path(os.environ.get("AGENTES_CLAUDE") or Path(__file__).resolve().parents[2])  # skills/ y ganchos/
 HERR = C / "skills" / "verificador-codigo" / "herramientas"
 GANCHOS = C / "ganchos"
 sys.path.insert(0, str(HERR))

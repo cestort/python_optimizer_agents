@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 AQUI = Path(__file__).resolve().parent
-NUEVA = Path(os.environ.get("AGENTES_CLAUDE") or AQUI.parents[1] / "claude") / "skills" / "preparador-codigo" / "herramientas"
+NUEVA = Path(os.environ.get("AGENTES_CLAUDE") or AQUI.parents[1]) / "skills" / "preparador-codigo" / "herramientas"
 HERRAMIENTAS = Path(os.environ.get("PREPARADOR_HERRAMIENTAS") or NUEVA).resolve()
 PY = sys.executable
 

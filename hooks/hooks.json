@@ -1,0 +1,26 @@
+{
+  "description": "Ganchos de python-optimizer. APAGADOS por defecto: no hacen nada (ni arrancan Python) sin PYTHON_OPTIMIZER_BARRERA=1 o PYTHON_OPTIMIZER_FIN_SIN_PRUEBAS=1 en el entorno de la sesión (README, «Los ganchos»).",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ \"$PYTHON_OPTIMIZER_BARRERA\" = 1 ] || exit 0; python \"${CLAUDE_PLUGIN_ROOT}/ganchos/barrera_plugin.py\" || exit 2"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ \"$PYTHON_OPTIMIZER_FIN_SIN_PRUEBAS\" = 1 ] || exit 0; python \"${CLAUDE_PLUGIN_ROOT}/ganchos/fin_sin_pruebas.py\""
+          }
+        ]
+      }
+    ]
+  }
+}

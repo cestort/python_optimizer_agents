@@ -13,7 +13,7 @@ import sys
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 R3 = os.path.join(AQUI, "casos_verificador", "r3")
-HERR = os.path.normpath(os.path.join(os.environ.get("AGENTES_CLAUDE") or os.path.join(AQUI, "..", "..", "claude"),
+HERR = os.path.normpath(os.path.join(os.environ.get("AGENTES_CLAUDE") or os.path.join(AQUI, "..", ".."),
                                      "skills", "red-de-pruebas", "herramientas"))
 BANCO = os.path.normpath(os.path.join(AQUI, "..", "miniapps"))
 

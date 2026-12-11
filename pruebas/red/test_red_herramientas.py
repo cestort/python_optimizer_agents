@@ -21,7 +21,7 @@ import sys
 import pytest
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-HERR = os.path.normpath(os.path.join(os.environ.get("AGENTES_CLAUDE") or os.path.join(AQUI, "..", "..", "claude"),
+HERR = os.path.normpath(os.path.join(os.environ.get("AGENTES_CLAUDE") or os.path.join(AQUI, "..", ".."),
                                      "skills", "red-de-pruebas", "herramientas"))
 BANCO = os.path.normpath(os.path.join(AQUI, "..", "miniapps"))
 HERRAMIENTAS = ["oro_plugin.py", "red_cortada.py", "corte_red.py", "pruebas_vacias.py", "instantaneas.py", "centinela.py",

@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-HERR = Path(sys.argv[1] if len(sys.argv) > 1 else AQUI.parents[3] / "claude" / "skills" / "preparador-codigo" / "herramientas")
+HERR = Path(sys.argv[1] if len(sys.argv) > 1 else AQUI.parents[3] / "skills" / "preparador-codigo" / "herramientas")
 malos = []
 with tempfile.TemporaryDirectory(prefix="sesion_r2_") as tmp:
     for proyecto in sorted((AQUI / "sesion_proyectos").iterdir()):

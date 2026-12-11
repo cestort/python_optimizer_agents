@@ -24,7 +24,7 @@ original era un repositorio git local; el commit de referencia era el primero (Â
 Con el venv de las herramientas (`requisitos.txt` en la raÃ­z del repositorio), desde esta carpeta:
 
 ```bash
-H=../../../claude/skills/red-de-pruebas/herramientas     # o ~/.claude/skills/red-de-pruebas/herramientas
+H=../../../skills/red-de-pruebas/herramientas     # o ~/.claude/skills/red-de-pruebas/herramientas
 PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider -p no:randomly
 PYTHONPATH=$H python -m pytest -q -p no:cacheprovider -p no:randomly -p oro_plugin --oro-grabar=/tmp/oro --oro-observar=mini_fastapi.calculos:precio_final
 python $H/instantaneas.py --framework fastapi --app mini_fastapi.principal:app --sembrar mini_fastapi.sembrado:sembrar --rutas rutas_instantaneas.json --salida /tmp/inst

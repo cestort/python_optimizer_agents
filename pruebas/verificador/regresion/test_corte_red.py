@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-C = Path(os.environ.get("AGENTES_CLAUDE") or AQUI.parents[2] / "claude")
+C = Path(os.environ.get("AGENTES_CLAUDE") or AQUI.parents[2])
 HERR_NUEVO = C / "skills" / "verificador-codigo" / "herramientas"
 HERR_RED = C / "skills" / "red-de-pruebas" / "herramientas"
 HERR_PREPARADOR = C / "skills" / "preparador-codigo" / "herramientas"

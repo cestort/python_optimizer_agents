@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-HERR = Path(sys.argv[1] if len(sys.argv) > 1 else AQUI.parents[3] / "claude" / "skills" / "preparador-codigo" / "herramientas")
+HERR = Path(sys.argv[1] if len(sys.argv) > 1 else AQUI.parents[3] / "skills" / "preparador-codigo" / "herramientas")
 with tempfile.TemporaryDirectory(prefix="repetir_r2_") as tmp:
     copia = Path(tmp) / "cuelga_al_repetir"
     shutil.copytree(AQUI / "repetir_proyectos" / "cuelga_al_repetir", copia)

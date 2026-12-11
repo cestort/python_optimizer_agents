@@ -5,7 +5,7 @@
 Agentes de IA que te ayudan a **cambiar el código de tu aplicación Flask, Django o FastAPI sin romper lo que
 funciona**. Antes de que nadie toque nada fijan lo que hace hoy el código; después del cambio vuelven a medirlo por su
 cuenta y te dicen, con pruebas, si el comportamiento cambió. Funcionan dentro de
-[Claude Code](https://claude.com/claude-code).
+[Claude Code](https://claude.com/claude-code), donde se instalan como plugin, y hay una versión para OpenCode.
 
 Está pensado para quien escribe aplicaciones en Python pero no es experto en pruebas ni en seguridad. Pides en
 palabras normales: *«prepara este proyecto»*, *«deja una red de pruebas sobre `pedidos/calculos.py` antes de
@@ -27,7 +27,8 @@ devuelven un informe con su prueba y las decisiones que son tuyas.
 - [Qué garantiza](#qué-garantiza)
 - [Lo que no garantiza](#lo-que-no-garantiza)
 - [Requisitos](#requisitos)
-- [Instalación](#instalación)
+- [Instalación (Claude Code)](#instalación-claude-code)
+- [Instalación (OpenCode)](#instalación-opencode)
 - [Tus contenedores de producción](#tus-contenedores-de-producción)
 - [Primer uso, paso a paso](#primer-uso-paso-a-paso)
 - [Las herramientas a mano: un ejemplo con una miniaplicación](#las-herramientas-a-mano-un-ejemplo-con-una-miniaplicación)
@@ -170,11 +171,13 @@ Todo está, herramienta por herramienta, en [`LIMITACIONES.md`](LIMITACIONES.md)
 - **Ficheros que no son Python** (plantillas, JSON, SQL, `.sh`): un cambio en ellos deja el veredicto en NO
   COMPROBADO, también si solo cambian los fines de línea («cambian los fines de línea de …»).
 - **Los ganchos no se han probado aún dentro de una sesión viva de Claude Code** (sí con su entrada exacta por
-  stdin). Y **Linux y macOS no se han probado**: todo se midió en Windows Server 2022.
+  stdin), ni la instalación por plugin con un modelo (sí `claude plugin validate`, `plugin details` y las
+  autopruebas desde la carpeta instalada). Y **Linux y macOS no se han probado**: todo se midió en Windows Server 2022.
 
 ## Requisitos
 
-- **Claude Code** (CLI, la aplicación de Claude o la extensión del IDE).
+- **Claude Code** (CLI, la aplicación de Claude o la extensión del IDE), u **OpenCode V2**, con los límites de
+  [su apartado](#instalación-opencode).
 - **Python 3.11 o posterior** para las herramientas, en un entorno virtual propio, con `requisitos.txt`.
 - **git 2.40 o posterior.** El verificador usa `--attr-source` para que ningún filtro del repositorio verificado se
   ejecute; con un git más viejo sale con 4.
@@ -183,46 +186,86 @@ Todo está, herramienta por herramienta, en [`LIMITACIONES.md`](LIMITACIONES.md)
 - **Tu aplicación tiene que poder correr en local**, con su propio entorno virtual (el preparador te ayuda a crearlo).
 - **Windows** con Git Bash (probado en Windows Server 2022) o **Linux** (sin probar aún; debería funcionar).
 
-## Instalación
+## Instalación (Claude Code)
+
+**1. Los agentes, como plugin (recomendado).** Dentro de Claude Code:
+
+```
+/plugin marketplace add cestort/python_optimizer_agents
+/plugin install python-optimizer@python-optimizer-agents
+```
+
+En Claude Code 2.1.275 o posterior vale un solo paso:
+`/plugin install python-optimizer --marketplace cestort/python_optimizer_agents`. Desde la terminal es lo mismo con
+`claude plugin …`. Luego `/reload-plugins` o reinicia Claude Code. Para actualizar: `claude plugin update python-optimizer`.
+
+Como plugin, los nombres llevan delante `python-optimizer:`: los agentes son `python-optimizer:preparador-codigo`,
+`python-optimizer:red-de-pruebas` y `python-optimizer:verificador-codigo`, y el guion de la sesión principal es
+`/python-optimizer:flujo-codigo`. Se sigue pidiendo con palabras normales. Las skills quedan en
+`~/.claude/plugins/cache/python-optimizer-agents/python-optimizer/0.1.0/skills/` (la versión cambia al actualizar).
+
+**2. Python para las herramientas (una vez, para todos tus proyectos).** El clon sirve también para el ejemplo de más
+abajo y para las pruebas del repositorio:
 
 ```bash
 git clone https://github.com/cestort/python_optimizer_agents.git
 cd python_optimizer_agents
-
-# 1. Entorno de Python para las herramientas (uno para todos tus proyectos)
 python -m venv venv
 venv/Scripts/python -m pip install -r requisitos.txt      # Linux: venv/bin/python
-
-# 2. Agentes, skills y ganchos, para tu usuario (todos los proyectos)
-mkdir -p ~/.claude/agents ~/.claude/skills ~/.claude/ganchos
-cp claude/agents/*.md  ~/.claude/agents/
-cp -r claude/skills/*  ~/.claude/skills/
-cp claude/ganchos/*.py ~/.claude/ganchos/
 ```
 
-Reinicia Claude Code para que vea los agentes nuevos. Las cuatro skills se instalan como carpetas hermanas en
-`~/.claude/skills/`: el verificador usa las herramientas de `red-de-pruebas` desde su carpeta hermana, así que
-**instálalas juntas**.
+**Alternativa: copiarlos a mano** (los nombres van sin prefijo), desde el clon:
+
+```bash
+mkdir -p ~/.claude/agents ~/.claude/skills ~/.claude/ganchos
+cp agents/*.md  ~/.claude/agents/
+cp -r skills/*  ~/.claude/skills/
+cp ganchos/*.py ~/.claude/ganchos/
+```
+
+Reinicia Claude Code para que vea los agentes nuevos. Las cuatro skills van como carpetas hermanas: el verificador
+usa las herramientas de `red-de-pruebas` desde su carpeta hermana, así que **instálalas juntas**. **No instales de las
+dos formas a la vez**: tendrías cada agente repetido.
 
 **Comprueba la instalación** con las autopruebas (cada una tiene que salir con 0 y decir «BIEN»):
 
 ```bash
-venv/Scripts/python ~/.claude/skills/preparador-codigo/herramientas/corte_red.py --autoprueba
-venv/Scripts/python ~/.claude/skills/red-de-pruebas/herramientas/red.py --autoprueba
-venv/Scripts/python ~/.claude/skills/verificador-codigo/herramientas/verificar.py --autoprueba
-venv/Scripts/python ~/.claude/ganchos/ordenes_permitidas.py --autoprueba
+H=~/.claude/plugins/cache/python-optimizer-agents/python-optimizer/0.1.0/skills     # con el plugin
+# H=~/.claude/skills                                                               # con la copia a mano
+venv/Scripts/python $H/preparador-codigo/herramientas/corte_red.py --autoprueba
+venv/Scripts/python $H/red-de-pruebas/herramientas/red.py --autoprueba
+venv/Scripts/python $H/verificador-codigo/herramientas/verificar.py --autoprueba
+venv/Scripts/python $H/../ganchos/ordenes_permitidas.py --autoprueba
+venv/Scripts/python $H/../ganchos/barrera_plugin.py --autoprueba
 ```
 
 ### Los ganchos
 
 - **`ordenes_permitidas.py` (PreToolUse)** es la barrera del verificador: deniega por defecto y solo deja pasar sus
-  herramientas, con el Python declarado, y lecturas sin secretos. **No hay que configurarlo**: lo declara el
-  frontmatter de `agents/verificador-codigo.md` y vale solo mientras corre ese agente. Busca el gancho en
-  `$HOME/.claude/ganchos/`; si lo instalas en otro sitio, cambia esa ruta en el frontmatter. Necesita un `python` en
-  el PATH del shell de Claude Code (en Windows, Git Bash); si no lo encuentra, bloquea (`|| exit 2`).
+  herramientas, con el Python declarado, y lecturas sin secretos. Necesita un `python` en el PATH del shell de Claude
+  Code (en Windows, Git Bash); si no lo encuentra, bloquea (`|| exit 2`).
+  - **Con la copia a mano no hay que configurarlo:** lo declara el frontmatter de `agents/verificador-codigo.md` y vale
+    solo mientras corre ese agente. Busca el gancho en `$HOME/.claude/ganchos/`; si lo instalas en otro sitio, cambia
+    esa ruta en el frontmatter.
+  - **Con el plugin hay que encenderlo en cada proyecto.** Claude Code no carga los ganchos del frontmatter de un
+    agente que viene de un plugin. El plugin trae `hooks/hooks.json` con `barrera_plugin.py`, **apagado por defecto**:
+    sin la variable no hace nada y ni arranca Python. No va encendido para todos porque es un gancho de toda la sesión
+    y, encendido y sin `python`, bloquearía todas las herramientas de la lista en cualquier proyecto. Para encenderlo,
+    añade al `.claude/settings.json` del proyecto:
+
+    ```json
+    {"env": {"PYTHON_OPTIMIZER_BARRERA": "1"}}
+    ```
+
+    Con eso, `barrera_plugin.py` mira quién hace cada llamada y solo aplica `ordenes_permitidas.py` a las del
+    verificador (`agent_type` = `python-optimizer:verificador-codigo`); la sesión principal y los otros agentes siguen
+    igual. Depende de que Claude Code ponga `agent_type` en la entrada del gancho: lo hace la 2.1.334, según su código,
+    pero no se ha probado en una sesión viva. Sin encenderlo, el verificador corre sin barrera y la sesión principal
+    te lo avisa antes del paso 4 (`flujo-codigo`, apartado 7).
 - **`fin_sin_pruebas.py` (Stop)** es opcional y es un **recordatorio, no una barrera**: si en el turno se editó un
-  `.py` y no hay pruebas después, no deja terminar una vez. Para usarlo, añádelo tú a `~/.claude/settings.json` (o al
-  `settings.json` de un proyecto):
+  `.py` y no hay pruebas después, no deja terminar una vez. Con el plugin se enciende con
+  `{"env": {"PYTHON_OPTIMIZER_FIN_SIN_PRUEBAS": "1"}}` en el `.claude/settings.json` del proyecto. Con la copia a
+  mano, añádelo tú a `~/.claude/settings.json` (o al `settings.json` de un proyecto):
 
   ```json
   {"hooks": {"Stop": [{"hooks": [{"type": "command",
@@ -234,6 +277,38 @@ venv/Scripts/python ~/.claude/ganchos/ordenes_permitidas.py --autoprueba
   `VERIFICADOR_PYTHON` (las rutas exactas del Python de las herramientas y del de tu proyecto),
   `VERIFICADOR_RESULTADOS` (su carpeta) y, para tus pruebas, las variables de prueba que deja el preparador y
   `CORTE_RED_PUERTOS_LOCALES`. La skill `flujo-codigo` lo explica paso a paso.
+
+## Instalación (OpenCode)
+
+`opencode/paquete/` es el mismo sistema, generado para OpenCode V2 (`@opencode/cli` 2.4.3) por
+`opencode/portar_opencode.py`: los agentes con `mode: subagent` y una lista de permisos equivalente a sus
+herramientas, las skills con una cabecera para OpenCode y sin las notas del plugin. `opencode/paquete/PORTADO.md`
+dice qué se tradujo y cómo.
+
+```bash
+cp -r opencode/paquete/agents/*  ~/.config/opencode/agents/
+cp -r opencode/paquete/skills/*  ~/.config/opencode/skills/
+```
+
+El venv de las herramientas es el mismo del apartado anterior.
+
+- **En Windows,** fija Git Bash como shell en `opencode.json`: `"shell": "C:\\Program Files\\Git\\bin\\bash.exe"`.
+  OpenCode usa por defecto PowerShell 5.1, y un `bash` a secas puede ser el de WSL.
+- **Para regenerarlo** después de cambiar los agentes o las skills:
+  `python opencode/portar_opencode.py --origen . --destino opencode/paquete`. Falla si un ancla de los parches
+  (`opencode/parches/`) ya no existe o si queda algo sin traducir. Con `--comprobar` dice si el paquete del
+  repositorio corresponde a `agents/` y `skills/` (la salida es la misma byte a byte cada vez).
+- **Sin ganchos.** OpenCode no ejecuta los ganchos de Claude Code: **el verificador corre sin su barrera**
+  (`ordenes_permitidas.py`). Sus permisos le niegan escribir con `write`/`edit` fuera de su carpeta de resultados y
+  leer secretos con `read`, pero **los permisos de OpenCode no frenan `shell`**: un agente con la escritura denegada
+  puede escribir con `echo >` y leer un `.env` con `cat`. No uses los permisos como aislamiento; si necesitas la
+  barrera, verifica en Claude Code.
+- **La transcripción** que pide el verificador (`--historial`) es la sesión exportada:
+  `opencode session export <sessionID>`.
+- **Probado solo en humo:** un OpenCode 2.4.3 aislado carga los 3 agentes con sus permisos y ofrece las 4 skills al
+  modelo; no se ha hecho una pasada completa con un modelo. El modelo importa: en el proyecto hermano, con un modelo
+  local, las herramientas midieron lo mismo, pero los informes inventaron cifras. Toma la salida como un borrador que
+  revisa una persona.
 
 ## Tus contenedores de producción
 
@@ -293,11 +368,11 @@ qué cabecera, qué fila de la base); si sale NO COMPROBADO, qué faltó medir.
 
 Para ver qué hacen las herramientas sin agentes. Usa la miniaplicación Flask de `pruebas/miniapps/mini_flask` (una
 tienda sintética, sin servicios externos, con SQLite). En Git Bash, desde la raíz de este repositorio y con las
-skills instaladas. Estas órdenes se probaron tal cual, con una instalación como la del apartado anterior:
+skills instaladas. Estas órdenes se probaron tal cual, con una instalación como la de «Instalación (Claude Code)»:
 
 ```bash
 PY="$PWD/venv/Scripts/python.exe"          # Linux: $PWD/venv/bin/python
-H=~/.claude/skills
+H=~/.claude/skills                         # con el plugin: H=~/.claude/plugins/cache/python-optimizer-agents/python-optimizer/0.1.0/skills
 T=/tmp/ejemplo && mkdir -p $T
 
 # 0. Una copia de la miniaplicación como repositorio git, con su commit base
@@ -392,7 +467,8 @@ regresiones (los casos que encontraron las verificaciones independientes), sobre
 
 ```bash
 venv/Scripts/python pruebas/correr.py                              # las tres carpetas, cada una en su proceso
-AGENTES_CLAUDE=~/.claude venv/Scripts/python pruebas/correr.py     # contra la instalación
+AGENTES_CLAUDE=~/.claude venv/Scripts/python pruebas/correr.py     # contra la copia a mano
+AGENTES_CLAUDE=~/.claude/plugins/cache/python-optimizer-agents/python-optimizer/0.1.0 venv/Scripts/python pruebas/correr.py   # contra el plugin
 ```
 
 Tardan alrededor de una hora (medido: 69 min, con otras corridas en la máquina) (la mutación y las suites corren de verdad) y usan los puertos 9031-9035 de 127.0.0.1.
@@ -400,15 +476,20 @@ Tardan alrededor de una hora (medido: 69 min, con otras corridas en la máquina)
 ## Estructura del repositorio
 
 ```
-claude/
-  agents/      preparador-codigo.md, red-de-pruebas.md, verificador-codigo.md
-  skills/      preparador-codigo/, red-de-pruebas/, verificador-codigo/  (SKILL.md y herramientas/)
-               flujo-codigo/                                              (guion de la sesión principal)
-  ganchos/     ordenes_permitidas.py (PreToolUse del verificador), fin_sin_pruebas.py (Stop, opcional)
-pruebas/       pruebas de las herramientas, miniaplicaciones y correr.py
-requisitos.txt dependencias de Python de las herramientas
-CREDITOS.md    qué se tomó de otros repositorios y con qué licencia
-LIMITACIONES.md lo que no garantiza, por skill
+.claude-plugin/  plugin.json y marketplace.json (lo que lee /plugin install)
+agents/          preparador-codigo.md, red-de-pruebas.md, verificador-codigo.md
+skills/          preparador-codigo/, red-de-pruebas/, verificador-codigo/  (SKILL.md y herramientas/)
+                 flujo-codigo/                                              (guion de la sesión principal)
+ganchos/         ordenes_permitidas.py (PreToolUse del verificador), barrera_plugin.py (la misma barrera con el
+                 plugin), fin_sin_pruebas.py (Stop, opcional)
+hooks/           hooks.json: los ganchos del plugin, apagados por defecto
+opencode/        paquete/ (el mismo sistema para OpenCode V2; PORTADO.md dice qué se tradujo),
+                 portar_opencode.py (el generador) y parches/
+pruebas/         pruebas de las herramientas, miniaplicaciones y correr.py
+requisitos.txt   dependencias de Python de las herramientas
+CHANGELOG.md     cambios por versión
+CREDITOS.md      qué se tomó de otros repositorios y con qué licencia
+LIMITACIONES.md  lo que no garantiza, por skill
 ```
 
 ## Idioma

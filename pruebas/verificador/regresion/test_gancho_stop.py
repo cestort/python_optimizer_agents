@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-C = Path(os.environ.get("AGENTES_CLAUDE") or AQUI.parents[2] / "claude")
+C = Path(os.environ.get("AGENTES_CLAUDE") or AQUI.parents[2])
 GANCHO_NUEVO = C / "ganchos" / "fin_sin_pruebas.py"
 
 

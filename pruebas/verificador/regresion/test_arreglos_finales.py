@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-C = Path(os.environ.get("AGENTES_CLAUDE") or Path(__file__).resolve().parents[3] / "claude")
+C = Path(os.environ.get("AGENTES_CLAUDE") or Path(__file__).resolve().parents[3])
 HERR = C / "skills" / "verificador-codigo" / "herramientas"
 GANCHOS = C / "ganchos"
 sys.path.insert(0, str(HERR))

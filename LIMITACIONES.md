@@ -409,3 +409,18 @@ sabiendo que existe. Va ordenado por skill; lo común (el corte de red, los ganc
 
 - Es un guion para la sesión principal, no una herramienta: no se ha probado de punta a punta en una sesión viva de
   Claude Code con los tres agentes y los ganchos instalados. Es lo primero que hará la prueba de fuego de la fase 4.
+
+## Instalación por plugin y versión para OpenCode (0.1.0)
+
+- **Plugin de Claude Code.** `claude plugin validate .` pasa y `claude plugin details python-optimizer` da 3 agentes,
+  4 skills y 2 ganchos, en una configuración aislada. No se ha probado en una sesión viva con un modelo.
+- **La barrera del verificador con el plugin está apagada por defecto.** Claude Code ignora el campo `hooks` del
+  frontmatter en los agentes de un plugin, así que `ordenes_permitidas.py` no llega por el agente. La aplica
+  `barrera_plugin.py` (registrado en `hooks/hooks.json`) solo si la sesión tiene `PYTHON_OPTIMIZER_BARRERA=1`, y solo
+  a las llamadas cuyo `agent_type` es el verificador. Si no se enciende, el verificador corre sin barrera: la sesión
+  principal tiene que avisar. Si una versión de Claude Code dejara de poner `agent_type` en la entrada de los ganchos,
+  la barrera encendida no se aplicaría al verificador y nada lo avisaría: solo una sesión viva lo comprueba. Encendida
+  y sin `python` en el PATH del shell de los ganchos, bloquea todas las herramientas de su lista en ese proyecto.
+- **OpenCode no ejecuta ganchos.** El verificador de `opencode/paquete/` no tiene barrera: sus permisos le niegan
+  escribir con `write`/`edit` fuera de su carpeta y leer secretos con `read`, pero no frenan `shell`. Probado solo en
+  humo (OpenCode 2.4.3 aislado: carga los 3 agentes y ofrece las 4 skills), sin una pasada con un modelo.

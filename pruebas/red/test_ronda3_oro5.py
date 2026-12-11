@@ -17,7 +17,7 @@ import sys
 import pytest
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-HERR = os.path.normpath(os.path.join(os.environ.get("AGENTES_CLAUDE") or os.path.join(AQUI, "..", "..", "claude"),
+HERR = os.path.normpath(os.path.join(os.environ.get("AGENTES_CLAUDE") or os.path.join(AQUI, "..", ".."),
                                      "skills", "red-de-pruebas", "herramientas"))
 
 BASE = '''import os
