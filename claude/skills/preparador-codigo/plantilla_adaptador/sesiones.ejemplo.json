@@ -1,0 +1,42 @@
+{
+ "explicacion_token": "API con OAuth2 de contraseña (FastAPI): {token: ruta, campos: {username, password}, campo_token: \"access_token\", esquema: \"Bearer\"}; un POST de formulario que devuelve JSON; el token queda como cabecera Authorization en las peticiones siguientes de ese modo. Ver el modo «api» abajo.",
+ "explicacion": "Cómo se entra en cada modo. Cada paso: {get: ruta} | {post: ruta, campos: {...}} (formulario: antes hace un GET a la misma ruta para coger el token CSRF; si la ruta solo admite POST, añade \"get_antes\": false) | {post_json: ruta, cuerpo: {...}} (sin GET previo; manda las cabeceras X-CSRFToken y CSRF-Token). El campo del token es csrfmiddlewaretoken (Django); otro nombre con \"csrf_campo\": \"_token\", o \"csrf_campo\": \"\" si no lleva. Si el token NO va en una cookie sino en el HTML del formulario (Flask-WTF: csrf_token; otras: nonce), \"csrf_html\": una expresión con un grupo que lo saca. \"espera_redireccion\" (por defecto sí en un post): el paso debe redirigir, o es que el usuario no entró; false si ese paso no redirige nunca. \"comprobar\": una ruta que tras el paso debe dar 200 sin redirigir. El modo de una pantalla: el sufijo del nombre (sufijos); si no lleva, el prefijo (prefijos); si no, el principal. Usuarios y contraseñas SOLO de prueba, creados por el sembrado.",
+ "principal": "completa",
+ "sufijos": {
+  "__anonimo": "anonimo",
+  "__sin_usuario": "sin_usuario",
+  "__otro_usuario": "otro_usuario",
+  "__vacio": "vacio"
+ },
+ "prefijos": {
+  "admin__": "admin"
+ },
+ "modos": {
+  "completa": [
+   {"post": "/acceso/", "campos": {"password": "prueba"}},
+   {"post": "/login/", "campos": {"username": "usuario_pruebas", "password": "prueba1234"}},
+   {"post_json": "/api/contexto/seleccionar/", "cuerpo": {"nombre": "Escenario principal"}}
+  ],
+  "anonimo": [],
+  "sin_usuario": [
+   {"post": "/acceso/", "campos": {"password": "prueba"}}
+  ],
+  "otro_usuario": [
+   {"post": "/acceso/", "campos": {"password": "prueba"}},
+   {"post": "/login/", "campos": {"username": "otro_pruebas", "password": "prueba1234"}}
+  ],
+  "vacio": [
+   {"post": "/acceso/", "campos": {"password": "prueba"}},
+   {"post": "/login/", "campos": {"username": "usuario_pruebas", "password": "prueba1234"}},
+   {"post_json": "/api/contexto/seleccionar/", "cuerpo": {"nombre": "Escenario vacío"}}
+  ],
+  "admin": [
+   {"post": "/login", "campos": {"name": "admin_pruebas", "password": "prueba1234"},
+    "csrf_campo": "nonce", "csrf_html": "name=\"nonce\"[^>]*value=\"([0-9a-f]+)\"", "comprobar": "/admin/statistics"}
+  ],
+  "api": [
+   {"token": "/api/v1/login/access-token", "campos": {"username": "admin@example.com", "password": "prueba-local-1234"},
+    "campo_token": "access_token", "comprobar": "/api/v1/users/me"}
+  ]
+ }
+}

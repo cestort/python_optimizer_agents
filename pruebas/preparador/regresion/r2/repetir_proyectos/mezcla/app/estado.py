@@ -1,0 +1,2 @@
+visto = set()
+contaminado = False

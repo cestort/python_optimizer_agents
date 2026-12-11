@@ -1,0 +1,4 @@
+<html><body><h1>Tienda</h1>
+<p>Generada el {{ sello }}</p><p>Referencia {{ referencia }}</p><p>Pedidos: {{ pedidos }}</p>
+<form method="post" action="/pedidos">{% csrf_token %}<input name="cliente"><button>Enviar</button></form>
+</body></html>

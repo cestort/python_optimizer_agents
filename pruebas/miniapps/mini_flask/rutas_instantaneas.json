@@ -1,0 +1,13 @@
+[
+ {"ruta": "/salud"},
+ {"ruta": "/precio?precio=100&descuento=10"},
+ {"ruta": "/precio?precio=100&descuento=95"},
+ {"ruta": "/precio?precio=-5&descuento=0"},
+ {"ruta": "/edad/10"},
+ {"ruta": "/edad/40"},
+ {"ruta": "/edad/70"},
+ {"ruta": "/pedidos"},
+ {"ruta": "/pedidos", "metodo": "POST", "json": {"cliente": "eva", "importe": 50, "descuento": 10}},
+ {"ruta": "/sorteo?n=3"},
+ {"ruta": "/pagina"}
+]
