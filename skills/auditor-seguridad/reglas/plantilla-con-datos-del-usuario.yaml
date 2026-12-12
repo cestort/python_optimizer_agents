@@ -1,0 +1,161 @@
+# GENERADA por herramientas/generar_reglas.py desde comun_seguridad.py: no la edites a mano.
+rules:
+  - id: plantilla-con-datos-del-usuario
+    languages: [python]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Una plantilla se construye con texto del usuario (SSTI): puede ejecutar código en el servidor. Pasa los
+      datos como variables de una plantilla fija.
+    metadata:
+      categoria: F4
+      familia: flujo
+      category: security
+      confidence: MEDIUM
+      impact: HIGH
+      likelihood: MEDIUM
+      generada_de: comun_seguridad.SUMIDEROS
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$ATTR
+              - pattern: $OBJ.$REQ.$ATTR
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $ATTR
+              regex: '^(args|form|values|json|data|files|cookies|headers|GET|POST|COOKIES|META|body|query_params|path_params|view_args|query_string|stream|FILES)$'
+      - patterns:
+          - pattern: $REQ.$METODO(...)
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $METODO
+              regex: '^(get_json|get_data|json|form|body)$'
+      - patterns:
+          - pattern-inside: |
+              @$APP.$RUTA(...)
+              def $F(..., $P, ...):
+                  ...
+          - metavariable-regex:
+              metavariable: $RUTA
+              regex: '^(get|post|put|patch|delete|route|api_route|websocket)$'
+          - metavariable-regex:
+              metavariable: $P
+              regex: '^(?!(request|req|peticion|solicitud|self|cls|db|session)$).*'
+          - pattern: $P
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: escape(...)
+          - pattern: markupsafe.escape(...)
+      - patterns:
+          - pattern: $LISTA.get(...)
+          - metavariable-regex:
+              metavariable: $LISTA
+              regex: '^[A-Z][A-Z0-9_]*$'
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: $COMPRUEBA($X, ...)
+              - pattern: $MOD.$COMPRUEBA($X, ...)
+              - pattern: $COMPRUEBA([..., $X, ...])
+              - pattern: $MOD.$COMPRUEBA([..., $X, ...])
+              - pattern: $COMPRUEBA($X, ...).$ATRIBUTO
+              - pattern: $MOD.$COMPRUEBA($X, ...).$ATRIBUTO
+          - metavariable-regex:
+              metavariable: $COMPRUEBA
+              regex: '(?i)^(is_|es_|has_|tiene_|check|comprob|valid|verif|allowed|permit|url_has_allowed|url_is_safe|safe_url|startswith|relative_to|urlparse|urlsplit)'
+          - focus-metavariable: $X
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: $X.startswith(...)
+              - pattern: $X.is_relative_to(...)
+              - pattern: $X.relative_to(...)
+          - focus-metavariable: $X
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: os.path.commonpath([..., $X, ...])
+              - pattern: commonpath([..., $X, ...])
+          - focus-metavariable: $X
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: $X in $LISTA
+              - pattern: $X not in $LISTA
+          - metavariable-regex:
+              metavariable: $X
+              regex: '^[A-Za-z_][A-Za-z0-9_]*$'
+          - focus-metavariable: $X
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: render_template_string($X, ...)
+              - pattern: render_template_string(..., path=$X, ...)
+              - pattern: render_template_string(..., url=$X, ...)
+              - pattern: render_template_string(..., filename=$X, ...)
+              - pattern: render_template_string(..., file=$X, ...)
+              - pattern: render_template_string(..., cmd=$X, ...)
+              - pattern: render_template_string(..., args=$X, ...)
+              - pattern: render_template_string(..., source=$X, ...)
+              - pattern: $MODULO.render_template_string($X, ...)
+              - pattern: $MODULO.render_template_string(..., path=$X, ...)
+              - pattern: $MODULO.render_template_string(..., url=$X, ...)
+              - pattern: $MODULO.render_template_string(..., filename=$X, ...)
+              - pattern: $MODULO.render_template_string(..., file=$X, ...)
+              - pattern: $MODULO.render_template_string(..., cmd=$X, ...)
+              - pattern: $MODULO.render_template_string(..., args=$X, ...)
+              - pattern: $MODULO.render_template_string(..., source=$X, ...)
+              - pattern: flask.render_template_string($X, ...)
+              - pattern: flask.render_template_string(..., path=$X, ...)
+              - pattern: flask.render_template_string(..., url=$X, ...)
+              - pattern: flask.render_template_string(..., filename=$X, ...)
+              - pattern: flask.render_template_string(..., file=$X, ...)
+              - pattern: flask.render_template_string(..., cmd=$X, ...)
+              - pattern: flask.render_template_string(..., args=$X, ...)
+              - pattern: flask.render_template_string(..., source=$X, ...)
+              - pattern: jinja2.Template($X, ...)
+              - pattern: jinja2.Template(..., path=$X, ...)
+              - pattern: jinja2.Template(..., url=$X, ...)
+              - pattern: jinja2.Template(..., filename=$X, ...)
+              - pattern: jinja2.Template(..., file=$X, ...)
+              - pattern: jinja2.Template(..., cmd=$X, ...)
+              - pattern: jinja2.Template(..., args=$X, ...)
+              - pattern: jinja2.Template(..., source=$X, ...)
+              - pattern: django.template.Template($X, ...)
+              - pattern: django.template.Template(..., path=$X, ...)
+              - pattern: django.template.Template(..., url=$X, ...)
+              - pattern: django.template.Template(..., filename=$X, ...)
+              - pattern: django.template.Template(..., file=$X, ...)
+              - pattern: django.template.Template(..., cmd=$X, ...)
+              - pattern: django.template.Template(..., args=$X, ...)
+              - pattern: django.template.Template(..., source=$X, ...)
+              - pattern: mako.template.Template($X, ...)
+              - pattern: mako.template.Template(..., path=$X, ...)
+              - pattern: mako.template.Template(..., url=$X, ...)
+              - pattern: mako.template.Template(..., filename=$X, ...)
+              - pattern: mako.template.Template(..., file=$X, ...)
+              - pattern: mako.template.Template(..., cmd=$X, ...)
+              - pattern: mako.template.Template(..., args=$X, ...)
+              - pattern: mako.template.Template(..., source=$X, ...)
+              - pattern: Template($X, ...)
+              - pattern: Template(..., path=$X, ...)
+              - pattern: Template(..., url=$X, ...)
+              - pattern: Template(..., filename=$X, ...)
+              - pattern: Template(..., file=$X, ...)
+              - pattern: Template(..., cmd=$X, ...)
+              - pattern: Template(..., args=$X, ...)
+              - pattern: Template(..., source=$X, ...)
+              - pattern: Environment.from_string($X, ...)
+              - pattern: Environment.from_string(..., path=$X, ...)
+              - pattern: Environment.from_string(..., url=$X, ...)
+              - pattern: Environment.from_string(..., filename=$X, ...)
+              - pattern: Environment.from_string(..., file=$X, ...)
+              - pattern: Environment.from_string(..., cmd=$X, ...)
+              - pattern: Environment.from_string(..., args=$X, ...)
+              - pattern: Environment.from_string(..., source=$X, ...)
+              - pattern: $RECEPTOR.from_string($X, ...)
+          - focus-metavariable: $X

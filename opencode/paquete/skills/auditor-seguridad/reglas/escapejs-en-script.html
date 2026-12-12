@@ -1,0 +1,17 @@
+<html>
+<body>
+<!-- ruleid: escapejs-en-script -->
+<script>var nombre = {{ usuario.nombre|escapejs }};</script>
+
+<!-- ruleid: escapejs-en-script -->
+<script type="text/javascript">
+  var ciudad = "{{ ciudad|escapejs }}";
+</script>
+
+<!-- ok: escapejs-en-script -->
+{{ datos|json_script:"datos" }}
+
+<!-- ok: escapejs-en-script -->
+<p title="{{ titulo|escapejs }}">texto</p>
+</body>
+</html>

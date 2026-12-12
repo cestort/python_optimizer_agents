@@ -1,0 +1,33 @@
+rules:
+  - id: cookie-sin-httponly
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Esta cookie de sesión o de token se pone sin httponly=True (en Flask, Django y Starlette/FastAPI el valor
+      por defecto es False). Un fallo de XSS en cualquier página puede leerla y robar la sesión. Pon httponly=True,
+      y secure=True y samesite si se sirve por HTTPS.
+    metadata:
+      categoria: C17
+      familia: por_defecto
+      category: security
+      confidence: MEDIUM
+      impact: MEDIUM
+      likelihood: MEDIUM
+      cwe: "CWE-1004: Sensitive Cookie Without 'HttpOnly' Flag"
+    patterns:
+      - pattern-either:
+          - pattern: $R.set_cookie(...)
+          - pattern: $R.set_signed_cookie(...)
+      - pattern-not: $R.$M(..., httponly=True, ...)
+      - pattern-either:
+          # el nombre no es un literal: no se sabe qué cookie es
+          - patterns:
+              - pattern: $R.$M($N, ...)
+              - pattern-not: $R.$M("...", ...)
+          - patterns:
+              - pattern-either:
+                  - pattern: $R.$M("$N", ...)
+                  - pattern: $R.$M(..., key="$N", ...)
+              - metavariable-regex:
+                  metavariable: $N
+                  regex: (?i).*(sesi|sess|token|auth|jwt|sid|clave|csrf|xsrf|remember|recordar|login|acceso|access|refresh|secret|secreto|firma|usuario|user|identidad).*

@@ -137,7 +137,7 @@ app.mount("/plano", Router(routes=[Route("/texto", lambda r: PlainTextResponse("
 app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "estaticos")), name="static")
 
 # 7. Host (enrutado por nombre de host)
-app.router.routes.append(Host("api.ejemplo.local", app=Router(routes=[Route("/h", lambda r: PlainTextResponse("h"))])))
+app.router.routes.append(Host("api.ejemplo.test", app=Router(routes=[Route("/h", lambda r: PlainTextResponse("h"))])))
 
 # 8. ruta añadida a mano con add_api_route y otra fuera del esquema
 app.add_api_route("/a_mano", lambda: {}, methods=["GET", "POST"])
@@ -152,6 +152,6 @@ ESPERADAS = {
     "/api/n1/arriba": None, "/api/n1/n2/medio": None, "/api/n1/n2/n3/hoja/{hoja_id}": "oauth",
     "/p/con_clave": "apikey", "/bearer": "bearer", "/manual_cabecera": "manual", "/manual_cookie": "manual",
     "/medida/{x}": "oauth", "/ws": None, "/tiempo_real/canal/{sala}": None, "/v2/sub_ruta": "oauth",
-    "/plano/texto": None, "/static/{path}": None, "/h (Host api.ejemplo.local)": None, "/a_mano": None,
+    "/plano/texto": None, "/static/{path}": None, "/h (Host api.ejemplo.test)": None, "/a_mano": None,
     "/oculta": None, "/docs": None, "/openapi.json": None, "/redoc": None, "/docs/oauth2-redirect": None,
 }

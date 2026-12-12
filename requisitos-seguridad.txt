@@ -1,0 +1,21 @@
+# Requisitos de las herramientas de seguridad (fase 2): el auditor-seguridad y lo que añade el preparador-codigo
+# (descargar_recursos.py y linea_base_secretos.py). Python 3.11 o posterior. Son las versiones con las que se probaron
+# el 11-12-2026 en Windows Server 2022 con Python 3.11; semgrep corre nativo en Windows (sin Docker ni WSL).
+#
+# Instalación, en el MISMO venv de las herramientas (requisitos.txt), nunca en el del proyecto analizado:
+#   venv/Scripts/python -m pip install -r requisitos-seguridad.txt      (en Linux o macOS: venv/bin/python)
+#
+# osv-scanner no es un paquete de Python: lo descarga, con su SHA-256 comprobado, descargar_recursos.py del
+# preparador, junto con la base OSV de PyPI y las reglas de semgrep de terceros (a una carpeta local, fuera del
+# repositorio). Prohibidos aquí: semgrep --config auto, semgrep login, Semgrep Pro, pip-audit, Safety, Snyk y CodeQL.
+#
+# --- Escáneres
+bandit==1.9.4
+ruff==0.17.7
+semgrep==1.189.0
+detect-secrets==1.5.0
+#
+# --- Lo que necesitan las autopruebas de ajustes.py (además de Django, Flask y FastAPI de requisitos.txt). Para
+# auditar TU proyecto, ajustes.py se lanza con el Python de tu proyecto; estas versiones no se le imponen.
+flask-cors==6.0.5
+Flask-WTF==1.3.0

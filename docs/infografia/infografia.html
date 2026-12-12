@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python Optimizer Agents</title>
+<style>
+:root{
+  --bg:#0F1419; --panel:#161D26; --panel2:#1A222D; --line:#2A3442;
+  --text:#ECEAE4; --muted:#9AA4AF; --dim:#6B7581;
+  --teal:#3DD6C4; --violet:#B49CFF; --amber:#FFB547;
+  --green:#6BD68A; --red:#FF6B6B; --orange:#FF8A3D; --grey:#A3ADB8;
+  --head:"Bahnschrift","Segoe UI",sans-serif; --body:"Segoe UI",sans-serif; --mono:"Cascadia Mono","Consolas",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0A0D11;overflow:hidden}
+#escenario{position:absolute;left:0;top:0;width:1080px;height:1350px;transform-origin:0 0;overflow:hidden;
+  background:
+    radial-gradient(900px 520px at 92% -6%, rgba(61,214,196,.10), transparent 60%),
+    radial-gradient(700px 500px at -10% 108%, rgba(180,156,255,.08), transparent 60%),
+    var(--bg);
+  color:var(--text);font-family:var(--body)}
+#rejilla{position:absolute;inset:0;
+  background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+  background-size:54px 54px}
+.abs{position:absolute}
+.mono{font-family:var(--mono)}
+
+/* cabecera */
+#etiqueta{left:60px;top:58px;font-size:20px;color:var(--teal);letter-spacing:.02em;white-space:pre}
+#etiqueta .cursor{display:inline-block;width:10px;height:22px;background:var(--teal);vertical-align:-4px;margin-left:3px}
+#titulo{left:60px;top:96px;width:960px;margin:0;font-family:var(--head);font-weight:700;font-size:64px;line-height:1.06;letter-spacing:-.01em}
+#titulo .p{display:inline-block;white-space:pre}
+#titulo .marca{color:var(--teal)}
+#sub{left:60px;top:250px;width:940px;margin:0;font-size:25px;line-height:1.38;color:var(--muted)}
+#sub b{color:var(--text);font-weight:600}
+
+/* principio */
+#principio{left:60px;top:344px;width:960px;height:150px}
+.pill{position:absolute;top:0;width:290px;height:150px;border-radius:16px;background:var(--panel);border:1.5px solid var(--line);padding:18px 20px}
+.pill .t{font-family:var(--head);font-weight:700;font-size:24px;line-height:1.12}
+.pill .s{margin-top:8px;font-size:15.5px;color:var(--muted);line-height:1.35}
+.pill.medir{border-color:rgba(61,214,196,.55)} .pill.medir .t{color:var(--teal)}
+.pill.modelo{border-color:rgba(180,156,255,.55)} .pill.modelo .t{color:var(--violet)}
+.pill .tag{display:inline-block;font-family:var(--mono);font-size:13.5px;color:var(--teal);background:rgba(61,214,196,.09);border-radius:6px;padding:2px 7px;margin:0 4px 5px 0}
+.flecha{position:absolute;top:61px;width:44px;height:28px}
+.flecha path{fill:none;stroke:var(--dim);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+
+/* carriles */
+.carril{position:absolute;top:528px;width:456px}
+#carril1{left:60px} #carril2{left:564px}
+.cab{height:40px;display:flex;align-items:center;gap:12px;font-family:var(--head);font-weight:700;font-size:28px}
+.cab .n{width:34px;height:34px;border-radius:50%;border:2px solid var(--text);display:flex;align-items:center;justify-content:center;font-size:18px}
+.tarjetas{position:relative;margin-top:10px}
+.tarjeta{position:relative;z-index:2;height:74px;margin-bottom:12px;border-radius:14px;background:var(--panel);border:1.5px solid var(--line)}
+.tarjeta .nodo{position:absolute;left:16px;top:19px;width:34px;height:34px;border-radius:50%;background:var(--panel2);border:2px solid var(--violet);
+  color:var(--violet);font-family:var(--head);font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center;z-index:2}
+.tarjeta .cuerpo{position:absolute;left:66px;right:14px;top:10px}
+.tarjeta .fila{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.tarjeta .nombre{font-family:var(--head);font-weight:700;font-size:23px}
+.tarjeta .id{font-family:var(--mono);font-size:13px;color:var(--dim)}
+.tarjeta .rol{margin-top:3px;font-size:16.5px;color:var(--muted);white-space:nowrap}
+.tarjeta.humano{border-color:rgba(255,181,71,.7);background:linear-gradient(90deg,rgba(255,181,71,.10),rgba(255,181,71,.02) 70%),var(--panel)}
+.tarjeta.humano .nodo{border-color:var(--amber);color:var(--amber)}
+.tarjeta.humano .nombre{color:var(--amber)}
+.tarjeta.verif{border-color:rgba(61,214,196,.65)}
+.tarjeta.verif .nodo{border-color:var(--teal);color:var(--teal)}
+.tarjeta.verif .nombre{color:var(--teal)}
+.tarjeta.cambio{border-style:dashed}
+.tarjeta.cambio .nodo{border-color:var(--grey);color:var(--grey)}
+.chips{display:flex;gap:6px;margin-top:5px}
+.chip{font-family:var(--mono);font-size:12.5px;font-weight:600;padding:3px 7px;border-radius:6px;border:1.5px solid currentColor;white-space:nowrap}
+.chip.c1{color:var(--green)} .chip.c2{color:var(--red)} .chip.c3{color:var(--orange)} .chip.c4{color:var(--grey)}
+.paso{display:inline-block;margin-right:2px}
+.paso .x{color:var(--red);font-weight:700} .paso .v{color:var(--green);font-weight:700}
+.segmento{position:absolute;left:31px;width:3px;border-radius:2px;background:var(--line);transform-origin:50% 0;z-index:1}
+.pulso{position:absolute;left:25px;width:15px;height:15px;border-radius:50%;background:var(--teal);box-shadow:0 0 14px 4px rgba(61,214,196,.55);z-index:3}
+
+/* cita */
+#cita{left:60px;top:1020px;width:456px;height:148px;border-radius:14px;padding:18px 22px;
+  background:linear-gradient(135deg,rgba(61,214,196,.12),rgba(61,214,196,.03));border:1.5px solid rgba(61,214,196,.45)}
+#cita .q{font-family:var(--head);font-weight:700;font-size:25px;line-height:1.15}
+#cita .s{margin-top:9px;font-size:15px;line-height:1.35;color:var(--muted)}
+
+/* pie */
+#pie{left:60px;top:1204px;width:960px}
+#pie .fila1{display:flex;gap:10px}
+#pie .rasgo{font-size:17px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);color:var(--text);white-space:nowrap}
+#pie .rasgo i{font-style:normal;color:var(--teal);margin-right:7px}
+#pie .fila2{margin-top:22px;display:flex;justify-content:space-between;align-items:baseline}
+#pie .url{font-family:var(--mono);font-size:21px;color:var(--teal)}
+#pie .estado{font-size:15.5px;color:var(--dim)}
+</style>
+</head>
+<body>
+<div id="escenario">
+  <div id="rejilla"></div>
+  <div id="etiqueta" class="abs mono"></div>
+  <h1 id="titulo" class="abs"></h1>
+  <p id="sub" class="abs"></p>
+
+  <div id="principio" class="abs">
+    <div class="pill medir" id="pill1" style="left:0"><div class="t" data-t="p1"></div><div class="s" id="tags"></div></div>
+    <svg class="flecha" id="fl1" style="left:293px" viewBox="0 0 44 28"><path d="M4 14 H38 M29 6 L38 14 L29 22"/></svg>
+    <div class="pill modelo" id="pill2" style="left:335px"><div class="t" data-t="p2"></div><div class="s" data-t="p2s"></div></div>
+    <svg class="flecha" id="fl2" style="left:628px" viewBox="0 0 44 28"><path d="M4 14 H38 M29 6 L38 14 L29 22"/></svg>
+    <div class="pill medir" id="pill3" style="left:670px"><div class="t" data-t="p3"></div><div class="s" data-t="p3s"></div></div>
+  </div>
+
+  <div class="carril" id="carril1">
+    <div class="cab" id="cab1"><span class="n">1</span><span data-t="c1"></span></div>
+    <div class="tarjetas" id="t1"></div>
+  </div>
+  <div class="carril" id="carril2">
+    <div class="cab" id="cab2"><span class="n">2</span><span data-t="c2"></span></div>
+    <div class="tarjetas" id="t2"></div>
+  </div>
+
+  <div id="cita" class="abs"><div class="q" data-t="q"></div><div class="s" data-t="qs"></div></div>
+
+  <div id="pie" class="abs">
+    <div class="fila1" id="rasgos"></div>
+    <div class="fila2"><span class="url">github.com/cestort/python_optimizer_agents</span><span class="estado" data-t="estado"></span></div>
+  </div>
+</div>
+
+<script>
+const TXT = {
+  es: {
+    etiqueta: "python-optimizer · plugin para Claude Code y OpenCode",
+    titulo: [["Cambia "],["tu "],["app "],["Python "],["sin ","marca"],["romper ","marca"],["lo "],["que "],["ya "],["funciona."]],
+    sub: "Agentes para <b>Flask</b>, <b>Django</b> y <b>FastAPI</b> que miden lo que hace tu código antes y después de cada cambio, y encuentran y arreglan fallos de seguridad.",
+    p1: "Las herramientas miden", tags: ["pytest","cobertura","mutación","bandit","semgrep"],
+    p2: "El modelo interpreta", p2s: "Explica cada resultado en lenguaje llano y propone qué hacer.",
+    p3: "Un verificador vuelve a medir", p3s: "Independiente, antes de que nada cuente como «igual» o «seguro».",
+    c1: "Cambiar código", c2: "Arreglar seguridad",
+    carril1: [
+      ["","Preparador","preparador-codigo","Lo arranca aislado, sin servicios reales"],
+      ["","Red de pruebas","red-de-pruebas","Fija lo de hoy: oro, instantáneas, mutación"],
+      ["cambio","Tu cambio","","Siempre en una copia de tu repositorio"],
+      ["verif","Verificador","verificador-codigo","Vuelve a medirlo todo y busca trampas"],
+      ["humano","TÚ decides","","@veredictos"],
+    ],
+    veredictos: ["CONSERVA","CAMBIA","TRAMPA","NO COMPROBADO"],
+    carril2: [
+      ["","Preparador","preparador-codigo","Ficha del proyecto: roles, rutas, límites"],
+      ["","Auditor","auditor-seguridad","Escáneres locales + la app en 127.0.0.1"],
+      ["humano","TÚ eliges","","Qué hallazgos se arreglan"],
+      ["","Red de pruebas","red-de-pruebas","Una prueba de ataque que hoy falla"],
+      ["","Corrector","corrector-seguridad","Arregla en la causa, de uno en uno"],
+      ["verif","Verificador","verificador-codigo","@pasos"],
+      ["humano","TÚ decides","","Ningún arreglo entra sin tu visto bueno"],
+    ],
+    pasos: [["x","falla antes"],["v","pasa"],["x","falla al revertir"]],
+    q: "Lo que no se midió nunca cuenta como «bien».",
+    qs: "Una prueba colgada, un valor ilegible o una lista vacía salen como «sin medir», con su motivo.",
+    rasgos: ["Trabaja sobre copias","Escáneres sin conexión","Claude Code y OpenCode"],
+    estado: "MIT · fase 1 completa · fase 2 en pruebas",
+  },
+  en: {
+    etiqueta: "python-optimizer · plugin for Claude Code and OpenCode",
+    titulo: [["Change "],["your "],["Python "],["app "],["without ","marca"],["breaking ","marca"],["what "],["already "],["works."]],
+    sub: "Agents for <b>Flask</b>, <b>Django</b> and <b>FastAPI</b> that measure what your code does before and after every change, and find and fix security flaws.",
+    p1: "Tools measure", tags: ["pytest","coverage","mutation","bandit","semgrep"],
+    p2: "The model interprets", p2s: "Explains every result in plain language and proposes what to do.",
+    p3: "A verifier measures again", p3s: "Independently, before anything counts as “same” or “safe”.",
+    c1: "Changing code", c2: "Fixing security",
+    carril1: [
+      ["","Preparer","preparador-codigo","Starts it isolated, no real services"],
+      ["","Test net","red-de-pruebas","Golden files, snapshots, mutation testing"],
+      ["cambio","Your change","","Always on a copy of your repository"],
+      ["verif","Verifier","verificador-codigo","Re-measures everything, hunts for cheats"],
+      ["humano","YOU decide","","@veredictos"],
+    ],
+    veredictos: ["PRESERVES","CHANGES","CHEATING","NOT CHECKED"],
+    carril2: [
+      ["","Preparer","preparador-codigo","Project sheet: roles, routes, limits"],
+      ["","Auditor","auditor-seguridad","Local scanners + the live app on 127.0.0.1"],
+      ["humano","YOU pick","","Which findings get fixed"],
+      ["","Test net","red-de-pruebas","An attack test that fails today"],
+      ["","Fixer","corrector-seguridad","Fixes the root cause, one at a time"],
+      ["verif","Verifier","verificador-codigo","@pasos"],
+      ["humano","YOU decide","","No fix lands without your approval"],
+    ],
+    pasos: [["x","fails before"],["v","passes"],["x","fails on revert"]],
+    q: "What was never measured never counts as “fine”.",
+    qs: "A hung test, an unreadable value or an empty list comes out as “not measured”, with the reason.",
+    rasgos: ["Works on copies","Offline scanners","Claude Code and OpenCode"],
+    estado: "MIT · phase 1 complete · phase 2 in testing",
+  },
+};
+const params = new URLSearchParams(location.search);
+const L = TXT[params.get("lang") === "en" ? "en" : "es"];
+document.documentElement.lang = params.get("lang") === "en" ? "en" : "es";
+const $ = (s) => document.querySelector(s);
+
+// ---- contenido
+document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = L[e.dataset.t]; });
+$("#sub").innerHTML = L.sub;
+L.titulo.forEach(([w, c]) => { const s = document.createElement("span"); s.className = "p" + (c ? " " + c : ""); s.textContent = w; $("#titulo").appendChild(s); });
+L.tags.forEach((g) => { const s = document.createElement("span"); s.className = "tag"; s.textContent = g; $("#tags").appendChild(s); });
+L.rasgos.forEach((r) => { const s = document.createElement("span"); s.className = "rasgo"; s.innerHTML = "<i>✓</i>" + r; $("#rasgos").appendChild(s); });
+
+function tarjetas(cont, filas) {
+  filas.forEach(([tipo, nombre, id, rol], i) => {
+    const t = document.createElement("div");
+    t.className = "tarjeta" + (tipo ? " " + tipo : "");
+    let rolHtml;
+    if (rol === "@veredictos") rolHtml = '<div class="chips">' + L.veredictos.map((v, k) => `<span class="chip c${k + 1}">${v}</span>`).join("") + "</div>";
+    else if (rol === "@pasos") rolHtml = '<div class="rol">' + L.pasos.map(([k, txt], j) => `<span class="paso"><span class="${k}">${k === "x" ? "✗" : "✓"}</span> ${txt}</span>`).join(" · ") + "</div>";
+    else rolHtml = `<div class="rol">${rol}</div>`;
+    t.innerHTML = `<div class="nodo">${i + 1}</div><div class="cuerpo"><div class="fila"><span class="nombre">${nombre}</span><span class="id">${id}</span></div>${rolHtml}</div>`;
+    cont.appendChild(t);
+  });
+}
+tarjetas($("#t1"), L.carril1);
+tarjetas($("#t2"), L.carril2);
+
+// ---- segmentos entre nodos y pulsos (offsetTop no depende del escalado)
+function preparaCarril(cont) {
+  const ts = [...cont.querySelectorAll(".tarjeta")];
+  const centros = ts.map((t) => t.offsetTop + 19 + 17);
+  const segs = [];
+  for (let i = 0; i < ts.length - 1; i++) {
+    const s = document.createElement("div");
+    s.className = "segmento";
+    s.style.top = centros[i] + "px";
+    s.style.height = (centros[i + 1] - centros[i]) + "px";
+    cont.appendChild(s);
+    segs.push(s);
+  }
+  const p = document.createElement("div");
+  p.className = "pulso";
+  cont.appendChild(p);
+  return { ts, centros, segs, pulso: p };
+}
+const C1 = preparaCarril($("#t1"));
+const C2 = preparaCarril($("#t2"));
+
+// ---- línea de tiempo (segundos)
+const DUR = 30;
+const T = {
+  etiqueta: 0.2, titulo: 0.9, sub: 2.3,
+  pill1: 3.4, tag0: 3.9, fl1: 4.9, pill2: 5.2, fl2: 6.2, pill3: 6.5,
+  cab1: 7.4, c1: 7.9, paso1: 1.25,
+  cab2: 14.2, c2: 14.7, paso2: 1.2,
+  cita: 23.4, pie: 24.4,
+};
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const ease = (x) => 1 - Math.pow(1 - x, 3);
+const easeIO = (x) => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const prog = (t, a, d = 0.7) => ease(clamp((t - a) / d));
+function aparecer(el, k, dy = 22, dx = 0) {
+  el.style.opacity = k;
+  el.style.transform = `translate(${(1 - k) * dx}px, ${(1 - k) * dy}px)`;
+}
+const palabras = [...document.querySelectorAll("#titulo .p")];
+const tags = [...document.querySelectorAll("#tags .tag")];
+const rasgos = [...document.querySelectorAll("#rasgos .rasgo")];
+
+function carril(C, t, inicio, paso) {
+  C.ts.forEach((tj, i) => {
+    const a = inicio + i * paso;
+    aparecer(tj, prog(t, a, 0.6), 0, -26);
+    if (i > 0) C.segs[i - 1].style.transform = `scaleY(${prog(t, a - 0.5, 0.5)})`;
+    // detalle interior: chips o tres pasos
+    tj.querySelectorAll(".chip").forEach((ch, k) => {
+      const kk = prog(t, a + 0.35 + k * 0.18, 0.4);
+      ch.style.opacity = kk; ch.style.transform = `scale(${0.8 + 0.2 * kk})`;
+    });
+    tj.querySelectorAll(".paso").forEach((ps, k) => { ps.style.opacity = prog(t, a + 0.35 + k * 0.32, 0.35); });
+    // destello al llegar
+    const flash = Math.max(0, 1 - Math.abs(t - (a + 0.35)) / 0.5);
+    tj.style.boxShadow = flash > 0 ? `0 0 ${24 * flash}px ${4 * flash}px ${tj.classList.contains("humano") ? "rgba(255,181,71,.35)" : "rgba(61,214,196,.30)"}` : "none";
+  });
+  // pulso: baja con la construcción y luego recorre el carril en bucle
+  const n = C.ts.length, fin = inicio + (n - 1) * paso + 0.6;
+  let y, op;
+  if (t < inicio) { op = 0; y = C.centros[0]; }
+  else if (t < fin) {
+    const f = clamp((t - inicio) / (fin - inicio)) * (n - 1);
+    const i = Math.min(n - 2, Math.floor(f));
+    y = C.centros[i] + (C.centros[i + 1] - C.centros[i]) * easeIO(f - i);
+    op = 1;
+  } else {
+    const ciclo = 3.6, u = ((t - fin) % ciclo) / ciclo;
+    y = C.centros[0] + (C.centros[n - 1] - C.centros[0]) * easeIO(u);
+    op = Math.min(1, u * 8, (1 - u) * 8);
+  }
+  if (t >= DUR) op = 0; // el fotograma fijo final va sin pulso
+  C.pulso.style.top = (y - 7.5) + "px";
+  C.pulso.style.opacity = op;
+}
+
+function render(t) {
+  // etiqueta que se escribe
+  const nCh = Math.floor(clamp((t - T.etiqueta) / 1.4) * L.etiqueta.length);
+  const cursor = t < T.etiqueta + 2.2 || Math.floor(t * 2) % 2 === 0;
+  $("#etiqueta").innerHTML = L.etiqueta.slice(0, nCh).replace(/</g, "&lt;") + (cursor ? '<span class="cursor"></span>' : '<span class="cursor" style="opacity:0"></span>');
+  palabras.forEach((w, i) => aparecer(w, prog(t, T.titulo + i * 0.09, 0.6), 34));
+  aparecer($("#sub"), prog(t, T.sub, 0.8), 14);
+  aparecer($("#pill1"), prog(t, T.pill1), 18);
+  tags.forEach((g, i) => { const k = prog(t, T.tag0 + i * 0.16, 0.35); g.style.opacity = k; g.style.transform = `scale(${0.7 + 0.3 * k})`; });
+  [["#fl1", T.fl1], ["#fl2", T.fl2]].forEach(([s, a]) => aparecer($(s), prog(t, a, 0.4), 0, -14));
+  aparecer($("#pill2"), prog(t, T.pill2), 18);
+  aparecer($("#pill3"), prog(t, T.pill3), 18);
+  aparecer($("#cab1"), prog(t, T.cab1), 12);
+  aparecer($("#cab2"), prog(t, T.cab2), 12);
+  carril(C1, t, T.c1, T.paso1);
+  carril(C2, t, T.c2, T.paso2);
+  aparecer($("#cita"), prog(t, T.cita, 0.8), 20);
+  rasgos.forEach((r, i) => aparecer(r, prog(t, T.pie + i * 0.2, 0.5), 14));
+  aparecer($("#pie .fila2"), prog(t, T.pie + 0.8, 0.6), 10);
+}
+window.render = render;
+window.DURACION = DUR;
+
+// ---- encaje en la ventana y reproducción
+function encajar() {
+  if (params.has("captura")) return;
+  const k = Math.min(innerWidth / 1080, innerHeight / 1350);
+  const e = $("#escenario");
+  e.style.transform = `scale(${k})`;
+  e.style.left = (innerWidth - 1080 * k) / 2 + "px";
+  e.style.top = (innerHeight - 1350 * k) / 2 + "px";
+}
+addEventListener("resize", encajar);
+encajar();
+if (params.has("captura")) render(Number(params.get("t") || 0));
+else if (matchMedia("(prefers-reduced-motion: reduce)").matches) render(DUR);
+else { const t0 = performance.now(); const bucle = (now) => { render(((now - t0) / 1000) % (DUR + 1.5)); requestAnimationFrame(bucle); }; requestAnimationFrame(bucle); }
+</script>
+</body>
+</html>

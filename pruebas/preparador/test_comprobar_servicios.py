@@ -10,9 +10,9 @@ INSTALLED_APPS = []
 DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql", "NAME": "app", "HOST": "localhost", "PORT": "5432",
                          "PASSWORD": "secreto-que-no-sale"}}
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": "redis://127.0.0.1:6379/0"}}
-CELERY_BROKER_URL = "amqp://cola.ejemplo.com:5672//"
+CELERY_BROKER_URL = "amqp://cola.ejemplo.test:5672//"
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = "smtp.ejemplo.com"
+EMAIL_HOST = "smtp.ejemplo.test"
 '''
 DJANGO_BIEN = '''
 from ajustes_mal import *
@@ -80,7 +80,7 @@ class Config:
     SQLALCHEMY_DATABASE_URI = "sqlite://"
     CACHE_TYPE = "RedisCache"
     CACHE_REDIS_URL = "redis://localhost:6379/3"
-    MAIL_SERVER = "smtp.ejemplo.com"
+    MAIL_SERVER = "smtp.ejemplo.test"
 class Prueba(Config):
     TESTING = True
     CACHE_TYPE = "SimpleCache"

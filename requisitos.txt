@@ -25,5 +25,9 @@ Flask==3.1.3
 fastapi==0.165.0
 httpx==0.29.0
 SQLAlchemy==2.1.9
+# Flask-Login y DRF solo los usan las miniaplicaciones de las autopruebas de inventario_rutas.py y ficha_borrador.py
+# (fase 2, S2): sin ellos esos casos salen «sin medir» y la autoprueba da 3
+Flask-Login==0.6.3
+djangorestframework==3.18.3
 pydantic-settings==2.16.3
 uvicorn==0.55.0

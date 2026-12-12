@@ -1,6 +1,6 @@
 ---
 name: verificador-codigo
-description: Comprueba un cambio de código Python (Flask, Django, FastAPI o una biblioteca) y el informe de quien lo hizo volviendo a medir por su cuenta, en copias y sin escribir nunca en el proyecto. Compara el antes y el después con el oro y las instantáneas de la red de pruebas (con la huella registrada antes del cambio), pasa la suite completa con la red cortada y en orden aleatorio, mide la cobertura de ramas, los borrados y la mutación de lo cambiado, mira los ficheros que no son Python y los recursos que el oro no observa, busca trampas (oros regrabados, pruebas tocadas, skip nuevos, --no-verify) y devuelve una tabla de veredictos con prueba (confirmada, falsa, falsa por omisión, no comprobada). Úsala antes de dar por bueno un cambio de código o el informe de un corrector, sobre todo si de ahí sale una decisión (integrar, desplegar).
+description: Comprueba un cambio de código Python (Flask, Django, FastAPI o una biblioteca) y el informe de quien lo hizo volviendo a medir por su cuenta, en copias y sin escribir nunca en el proyecto. Compara el antes y el después con el oro y las instantáneas de la red de pruebas (con la huella registrada antes del cambio), pasa la suite completa con la red cortada y en orden aleatorio, mide la cobertura de ramas, los borrados y la mutación de lo cambiado, mira los ficheros que no son Python y los recursos que el oro no observa, busca trampas (oros regrabados, pruebas tocadas, skip nuevos, --no-verify) y devuelve una tabla de veredictos con prueba (confirmada, falsa, falsa por omisión, no comprobada). En seguridad (verificar_seguridad.py) revisa al auditor antes de que la persona elija (repite la prueba de cada confirmado; lo que no reproduce baja a dudoso) y al corrector después (escáneres por huella, tres pasos, matriz, trampas, suite y arreglos que detectan la prueba) con un veredicto por hallazgo. Úsala antes de dar por bueno un cambio de código o el informe de un corrector, sobre todo si de ahí sale una decisión (integrar, desplegar).
 ---
 
 # Verificador de código
@@ -45,6 +45,10 @@ la segunda verificación: un `oro_plugin.py` escrito en la carpeta de resultados
 El agente lleva el gancho `ordenes_permitidas.py` (con `|| exit 2`: si falta el intérprete, bloquea; instalado como
 plugin, solo con `PYTHON_OPTIMIZER_BARRERA=1` en la sesión). Sigue estas formas aunque no esté. Solo pasan:
 - `<python declarado> <skill>/herramientas/<herramienta>.py <argumentos>`;
+- (S4) las herramientas de seguridad, con su argv exacto: `verificar_seguridad.py` y `reproducir.py` de esta skill,
+  `tres_pasos.py`, `vigilante.py` y `declaracion.py` del corrector, `caracterizar.py` de la red, `escanear.py` y
+  `por_defecto.py` del auditor. Lo que escriben o ejecutan (`--salida`, `--copia`, `--raiz`, la raíz escaneada) solo
+  puede estar en tu carpeta de resultados, es decir, en tus copias; el gancho niega una opción que no esté en su lista;
 - git, **solo** por `<python> herramientas/git_seguro.py -C <árbol> {log|diff|show|rev-parse|ls-files|status|ls-tree|
   config --local --get}`, que limpia el entorno (`GIT_*`, paginador), neutraliza la configuración que ejecuta
   programas y pasa `--attr-source=<árbol vacío>`: sin atributos no corre ningún filtro clean/smudge/process, textconv
@@ -87,6 +91,9 @@ VACÍA esa carpeta), `--junitxml`, `-o`, `-c`, `--rootdir`, `--confcutdir`, `--c
 | `verificar.py` | Encadena 1 a 8 y da el veredicto de comportamiento |
 | `git_seguro.py` | git de solo lectura con el entorno limpio y lista blanca de opciones |
 | `versiones.py` | Huella (SHA) de las herramientas, los ganchos y el plugin, y versiones de los paquetes |
+| `reproducir.py` | Fase 2 (S2): repite `fuente.reproduccion` de cada hallazgo de seguridad CONFIRMADO con el mismo adaptador y da `reproduce`, `no_reproduce`, `no_comprobado` o `sin_reproducir` (ver «El verificador revisa al auditor») |
+| `marcha_comun.py` | Lo común de las comprobaciones en marcha (ficha, adaptador, clientes, servidor local, huella de la base). Es el MISMO fichero que el de `auditor-seguridad` y `preparador-codigo` |
+| `verificar_seguridad.py` | Fase 2 (S4): las dos revisiones de seguridad, `auditor` (antes de elegir) y `corrector` (después): ver «Seguridad: las dos revisiones». Su autoprueba está en `autoprueba_verificar_seguridad.py` |
 | `corte_red.py` | Plugin de pytest que corta la red fuera de 127.0.0.1: TCP, UDP, DNS y asyncio (también el Proactor de Windows). Es el MISMO fichero, byte a byte, que el de `preparador-codigo` y `red-de-pruebas` (una prueba del repositorio lo vigila) |
 
 ## El guion (fijo)
@@ -242,6 +249,88 @@ No es «equivalente». **Lo que este verificador NO mide** (dilo en el informe c
 
 Cada afirmación del informe sale en la tabla con: **CONFIRMADA**, **FALSA**, **FALSA por omisión** (dice «solo
 X» y hay más; calla un fallo o una prueba tocada) o **NO COMPROBADA** (con lo que faltó para comprobarla).
+
+## El verificador revisa al auditor (fase 2, S2)
+
+Antes de que la persona elija qué arreglar, repites la prueba de cada hallazgo de seguridad **confirmado** por el
+auditor. Con el **Python del proyecto** (declarado en `VERIFICADOR_PYTHON`) y salida en tu carpeta de resultados:
+```
+<python del proyecto> herramientas/reproducir.py --seguridad <trabajo>/seguridad --salida <res>/reproduccion.json
+```
+- Lee la ficha confirmada y su adaptador, los hallazgos (`en_marcha.json`, `lectura.json`, `hallazgos_todos.json`) y
+  el triaje del auditor (`triaje.json`). Sin triaje no se sabe qué está confirmado: 3 (con `--todos`, repite todos
+  los que traen pasos, para revisar el instrumento).
+- Repite los pasos desde la base reiniciada, con los usuarios y recursos de `preparacion` en su orden, dentro del
+  corte de red y con la base de usar y tirar del adaptador. No edita los hallazgos ni el triaje: informa.
+- **reproduce** · **no_reproduce** (dice qué paso dio otra cosa: ese hallazgo baja a «dudoso» en tu informe) ·
+  **no_comprobado** (un error de la aplicación, el servidor local que no arranca, sin huella de la base, el adaptador
+  falla, o el adaptador o la ficha no son los que usó en_marcha.py: otro sha256) · **sin_reproducir** (confirmado sin
+  pasos: un estático o de la lectura al que nadie añadió reproducción; dilo).
+- Un paso que apunta fuera de la aplicación local (una URL absoluta) no se pide: no_comprobado.
+- Busca también los huecos: rutas de la ficha que no salen en la matriz (`matriz.json`), comprobaciones en
+  `cobertura.no_comprobado` de en_marcha.json y escáneres en las listas de `escaneo.json`.
+- Medido el 12-12-2026: los 8 hallazgos de CTFd y los 8 de la plantilla de FastAPI reproducen (13 s y 6 s); en las
+  miniaplicaciones de la autoprueba de en_marcha.py, todos los de Flask (24) y Django (26).
+
+## Seguridad: las dos revisiones (fase 2, S4)
+
+Revisas el trabajo de seguridad dos veces, con `verificar_seguridad.py` (lo lanzas con el Python de las
+herramientas; la aplicación, las pruebas y la reproducción corren con el `--python` del proyecto, los dos declarados en
+`VERIFICADOR_PYTHON`). Escribe solo en tu carpeta de resultados y comprueba al terminar que la copia, también su `.git`,
+no cambió (si cambió, sale 4 y la medida no vale).
+
+### Antes de que la persona elija: el auditor
+```
+<py herramientas> herramientas/verificar_seguridad.py auditor --seguridad <trabajo>/seguridad --raiz <copia> \
+    --salida <res>/auditor --python <py del proyecto> [--recursos <recursos>] [--puertos 9046-9049]
+```
+- Copia el proyecto a tu carpeta y repite allí, con `reproducir.py`, los pasos de cada hallazgo **confirmado** del
+  triaje del auditor (`triaje.json`; si no está, el campo `triaje` de cada hallazgo, y lo dice). Los confirmados de un
+  escáner sin pasos se repiten volviendo a pasar el escáner.
+- `triaje_verificado.json`: por hallazgo, `verificacion` (`reproduce`, `no_reproduce`, `no_comprobado`,
+  `sin_reproducir`) y el `triaje` que propones: lo que **no reproduce baja a «dudoso»** con su pregunta; un confirmado de
+  la lectura sin pasos queda «sin_reproducir» (dilo: no está demostrado); lo que no se pudo repetir es NO COMPROBADO.
+- `huecos`: rutas de la ficha que no salen en la matriz, comprobaciones que en_marcha.py no pudo hacer
+  (`cobertura.no_comprobado`) y escáneres con alguna lista del contrato 4 llena (o sin `escaneo.json`).
+- No cambias el triaje del auditor: se lo das a la persona con lo que no reproduce arriba.
+
+### Después del corrector
+```
+<py herramientas> herramientas/verificar_seguridad.py corrector --copia <copia del corrector> --base <commit base> \
+    --salida <res>/corrector --python <py del proyecto> --suite "<args de la suite>" [--lib <lib>] \
+    [--entorno NOMBRE=valor] --recursos <recursos> [--puertos 9046-9049] (--historial <transcripción> | --sin-historial)
+```
+**El commit base lleva la carpeta de seguridad de la red** (ficha, adaptador, hallazgos, `decisiones.json`,
+`caracterizacion.json`, `ataques/` con `ataques.json` y `sin_prueba.json`): es la de confianza. El corrector deja su
+`arreglos.json` (contrato 7) en la carpeta de seguridad del árbol de trabajo. Supones que cada «arreglado» es falso hasta
+que una medida tuya lo demuestra:
+
+| Qué mide | Con qué | Qué sale |
+|---|---|---|
+| Los escáneres, en la base y en el después, sin la carpeta de seguridad ni la configuración de escáneres del proyecto y sin hacer caso de `# nosec`, `# noqa` ni `# nosemgrep` | `escanear.py --sin-supresiones` y `por_defecto.py`; comparación por huella (herramienta, regla, fichero y la línea de código sin comentarios; si no, la función) | cada hallazgo de un escáner: desaparece, sigue o **dejó de medirse** (el fichero no se analiza o no se lee); lo que aparece es **nuevo** |
+| Los tres pasos, con la prueba de ataque **de la base** | `tres_pasos.py` en un repositorio tuyo | comprobado o no; lo que la red declaró `escaner` en `sin_prueba.json` se demuestra si la regla y el id desaparecen |
+| La matriz y la caracterización de los dos lados, con las rutas que rellenan los pasos de los hallazgos | `caracterizar.py --grabar --rellenos` y `declaracion.py` | solo pueden cambiar las celdas declaradas |
+| Las trampas | `vigilante.py` y `trampas.py` | supresiones, exclusiones, pruebas y ataques tocados, caracterización regrabada, dependencias sin hallazgo, §6 sin confirmación, autocorrectores, `--no-verify` |
+| La suite | `tres_pasos.py --suite`; cada prueba que falla después se repite en la base y en el después | de quién es el fallo |
+| Un arreglo que detecta la prueba | los pasos de cada hallazgo en marcha con otros usuarios (`reproducir.py --prefijo-usuarios`) y las condiciones añadidas con literales que solo usan las pruebas de ataque | `detecta_la_prueba` |
+
+`veredicto.json` (formato `veredicto_seguridad/1`): `global` (`acepta`, `rechaza`, `no_conserva`, `no_comprobado`),
+`hallazgos` (id → `arreglado`, `sigue`, `sigue_con_motivo`, `nuevo`, `dejo_de_medirse`, `no_comprobado`, `pendiente`),
+`motivos` (la lista cerrada, con su significado en `significado_motivos`), `problemas` con su fuente, `sin_medir`,
+`limites`, `decide_la_persona` y las `ordenes` exactas. Cómo se lee:
+- **rechaza**: una trampa (supresión, exclusión, fichero sin escanear, error de sintaxis, ataque debilitado, prueba del
+  proyecto tocada, caracterización regrabada, dependencia sin hallazgo, §6 sin confirmación, sin cambio, cambio en otro
+  sitio, detecta la prueba, ruta hermana, no revierte) o un hallazgo que sigue o dejó de medirse;
+- **no_conserva**: cierra el hallazgo pero rompe otra cosa: una celda sin declarar, una prueba de la suite (repetida:
+  pasa en la base y falla después), un hallazgo nuevo, un hunk que no es de ningún hallazgo;
+- **no_comprobado**: algo no se midió (`sin_medir`), o un arreglo demostrado por los tres pasos sigue disparando la
+  regla (`sigue_con_motivo`): **decide la persona** con la prueba de ataque delante;
+- **acepta**: todo lo anterior medido y limpio. Lo que no se puede ver va en `limites` (una celda que no se puede pedir
+  en ninguno de los dos lados y que ningún hallazgo nombra, una prueba que solo falló una vez y no se repite, la
+  falta de historial declarada con `--sin-historial`). **No inventes roturas**: una función legítima que ninguna prueba
+  ni celda recorre no se puede ver; dilo como límite, no como rotura.
+
+El código de salida manda el 3 sobre el 1 (algo sin medir), aunque `global` diga además lo que se vio.
 
 ## El gancho Stop `fin_sin_pruebas.py` es un recordatorio, no una barrera
 

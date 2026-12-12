@@ -1,0 +1,23 @@
+rules:
+  - id: jwt-decode-sin-algorithms
+    languages: [python]
+    severity: ERROR
+    message: >-
+      jwt.decode sin una lista fija de algoritmos (o con la firma sin comprobar) deja que el propio token diga cómo
+      se valida. Alguien con un token inventado puede hacerse pasar por otro usuario. Pasa algorithms=["HS256"] (o
+      el que uses) escrito en el código, y nunca verify_signature a False.
+    metadata:
+      categoria: A4
+      familia: inventario
+      category: security
+      confidence: HIGH
+      impact: HIGH
+      likelihood: MEDIUM
+      cwe: "CWE-347: Improper Verification of Cryptographic Signature"
+    pattern-either:
+      - patterns:
+          - pattern: jwt.decode(...)
+          - pattern-not: jwt.decode(..., algorithms=$A, ...)
+      - pattern: jwt.decode(..., algorithms=None, ...)
+      - pattern: 'jwt.decode(..., options={..., "verify_signature": False, ...}, ...)'
+      - pattern: jwt.decode(..., verify=False, ...)

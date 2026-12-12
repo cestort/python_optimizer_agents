@@ -1,0 +1,25 @@
+rules:
+  - id: escapejs-en-script
+    languages: [generic]
+    severity: WARNING
+    message: >-
+      Dentro de <script>, «escapejs» solo protege si el valor va entre comillas de una cadena de JavaScript, y es
+      fácil olvidarlas. Lo seguro en Django es json_script: {{ valor|json_script:"id" }} y leerlo con JSON.parse.
+    paths:
+      include:
+        - "*.html"
+        - "*.htm"
+        - "*.djhtml"
+        - "*.jinja"
+        - "*.jinja2"
+        - "*.j2"
+        - "*.txt"
+    metadata:
+      categoria: D7
+      familia: inventario
+      category: security
+      confidence: MEDIUM
+      impact: MEDIUM
+      likelihood: MEDIUM
+      cwe: "CWE-79: Improper Neutralization of Input During Web Page Generation"
+    pattern-regex: (?s)<script\b[^>]*>(?:(?!</script>).)*?\{\{[^}]*\|\s*escapejs\b[^}]*\}\}

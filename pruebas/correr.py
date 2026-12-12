@@ -2,7 +2,8 @@
 el mismo nombre, como versiones.py, y no pueden compartir un proceso).
 
 Uso (con el Python del venv de las herramientas, instalado desde requisitos.txt):
-  python pruebas/correr.py                         las tres carpetas: preparador, red y verificador
+  python pruebas/correr.py                         las cinco carpetas: preparador, red, verificador, auditor y
+                                                   corrector
   python pruebas/correr.py red verificador         solo esas
   python pruebas/correr.py red -- -k oro -x        con argumentos para pytest
 
@@ -11,8 +12,10 @@ Variables:
                       repositorio; con AGENTES_CLAUDE=~/.claude se prueba una copia a mano, y con la carpeta del
                       plugin (~/.claude/plugins/cache/python-optimizer-agents/python-optimizer/<versión>), el plugin.
   AUTOPRUEBA_PUERTO   el puerto del servidor de escucha de las autopruebas del corte de red (por defecto 9031).
+  PYTHON_OPTIMIZER_RECURSOS  la carpeta de descargar_recursos.py; sin ella, la autoprueba de escanear.py (auditor)
+                      sale «saltada», que no es «pasa».
 
-Las pruebas usan los puertos 9031-9035 de 127.0.0.1 y carpetas temporales. Ninguna se conecta a un servicio real.
+Las pruebas usan los puertos 9031-9035 y 9041-9049 de 127.0.0.1 y carpetas temporales. Ninguna se conecta a un servicio real.
 Tardan alrededor de una hora en total (la mutación y las suites de las miniaplicaciones corren de verdad).
 
 Códigos: 0 todas pasan · 1 alguna falla · 2 uso incorrecto · 4 no se pudo lanzar pytest.
@@ -24,7 +27,7 @@ import time
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-CARPETAS = ["preparador", "red", "verificador"]
+CARPETAS = ["preparador", "red", "verificador", "auditor", "corrector"]
 
 
 def main(argv: list[str]) -> int:

@@ -25,7 +25,8 @@ HERR = os.path.normpath(os.path.join(os.environ.get("AGENTES_CLAUDE") or os.path
                                      "skills", "red-de-pruebas", "herramientas"))
 BANCO = os.path.normpath(os.path.join(AQUI, "..", "miniapps"))
 HERRAMIENTAS = ["oro_plugin.py", "red_cortada.py", "corte_red.py", "pruebas_vacias.py", "instantaneas.py", "centinela.py",
-                "mutacion.py", "generar_casos.py", "lanzar_pytest.py", "red.py", "contar_consultas.py", "versiones.py"]
+                "mutacion.py", "generar_casos.py", "lanzar_pytest.py", "red.py", "contar_consultas.py", "versiones.py",
+                "prueba_ataque.py", "caracterizar.py"]
 CLAVES_ORO = {"prueba", "orden", "args", "kwargs", "resultado", "excepcion", "normalizado"}
 
 MINIS = {

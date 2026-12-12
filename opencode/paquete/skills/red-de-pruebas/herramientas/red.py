@@ -898,7 +898,7 @@ def informe_md(r: dict) -> str:
 def autoprueba() -> int:
     fallos = []
     # servicios: debe saltar y no debe saltar
-    malos = comprobar_servicios({"DATABASE_URL": "postgres://u:p@db.ejemplo.org:5432/x",
+    malos = comprobar_servicios({"DATABASE_URL": "postgres://u:p@db.ejemplo.test:5432/x",
                                  "CELERY_BROKER_URL": "redis://127.0.0.1:6379/0", "DB_HOST": "198.51.100.5"},
                                 {6379})
     if len(malos) != 3:

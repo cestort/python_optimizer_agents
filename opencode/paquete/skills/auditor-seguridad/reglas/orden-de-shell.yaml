@@ -1,0 +1,189 @@
+# GENERADA por herramientas/generar_reglas.py desde comun_seguridad.py: no la edites a mano.
+rules:
+  - id: orden-de-shell
+    languages: [python]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Una orden de shell lleva datos que no son fijos. Si alguno sale del usuario, puede añadir «; rm …» y
+      ejecutar lo que quiera en el servidor. Pasa la orden como lista, sin shell, o shlex.quote.
+    metadata:
+      categoria: C2
+      familia: flujo
+      category: security
+      confidence: MEDIUM
+      impact: HIGH
+      likelihood: MEDIUM
+      generada_de: comun_seguridad.SUMIDEROS
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$ATTR
+              - pattern: $OBJ.$REQ.$ATTR
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $ATTR
+              regex: '^(args|form|values|json|data|files|cookies|headers|GET|POST|COOKIES|META|body|query_params|path_params|view_args|query_string|stream|FILES)$'
+      - patterns:
+          - pattern: $REQ.$METODO(...)
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $METODO
+              regex: '^(get_json|get_data|json|form|body)$'
+      - patterns:
+          - pattern-inside: |
+              @$APP.$RUTA(...)
+              def $F(..., $P, ...):
+                  ...
+          - metavariable-regex:
+              metavariable: $RUTA
+              regex: '^(get|post|put|patch|delete|route|api_route|websocket)$'
+          - metavariable-regex:
+              metavariable: $P
+              regex: '^(?!(request|req|peticion|solicitud|self|cls|db|session)$).*'
+          - pattern: $P
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: shlex.quote(...)
+          - pattern: pipes.quote(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: os.system($X, ...)
+              - pattern: os.system(..., path=$X, ...)
+              - pattern: os.system(..., url=$X, ...)
+              - pattern: os.system(..., filename=$X, ...)
+              - pattern: os.system(..., file=$X, ...)
+              - pattern: os.system(..., cmd=$X, ...)
+              - pattern: os.system(..., args=$X, ...)
+              - pattern: os.system(..., source=$X, ...)
+              - pattern: os.popen($X, ...)
+              - pattern: os.popen(..., path=$X, ...)
+              - pattern: os.popen(..., url=$X, ...)
+              - pattern: os.popen(..., filename=$X, ...)
+              - pattern: os.popen(..., file=$X, ...)
+              - pattern: os.popen(..., cmd=$X, ...)
+              - pattern: os.popen(..., args=$X, ...)
+              - pattern: os.popen(..., source=$X, ...)
+              - pattern: os.popen2($X, ...)
+              - pattern: os.popen2(..., path=$X, ...)
+              - pattern: os.popen2(..., url=$X, ...)
+              - pattern: os.popen2(..., filename=$X, ...)
+              - pattern: os.popen2(..., file=$X, ...)
+              - pattern: os.popen2(..., cmd=$X, ...)
+              - pattern: os.popen2(..., args=$X, ...)
+              - pattern: os.popen2(..., source=$X, ...)
+              - pattern: os.spawnl($X, ...)
+              - pattern: os.spawnl(..., path=$X, ...)
+              - pattern: os.spawnl(..., url=$X, ...)
+              - pattern: os.spawnl(..., filename=$X, ...)
+              - pattern: os.spawnl(..., file=$X, ...)
+              - pattern: os.spawnl(..., cmd=$X, ...)
+              - pattern: os.spawnl(..., args=$X, ...)
+              - pattern: os.spawnl(..., source=$X, ...)
+              - pattern: os.spawnlp($X, ...)
+              - pattern: os.spawnlp(..., path=$X, ...)
+              - pattern: os.spawnlp(..., url=$X, ...)
+              - pattern: os.spawnlp(..., filename=$X, ...)
+              - pattern: os.spawnlp(..., file=$X, ...)
+              - pattern: os.spawnlp(..., cmd=$X, ...)
+              - pattern: os.spawnlp(..., args=$X, ...)
+              - pattern: os.spawnlp(..., source=$X, ...)
+              - pattern: os.spawnv($X, ...)
+              - pattern: os.spawnv(..., path=$X, ...)
+              - pattern: os.spawnv(..., url=$X, ...)
+              - pattern: os.spawnv(..., filename=$X, ...)
+              - pattern: os.spawnv(..., file=$X, ...)
+              - pattern: os.spawnv(..., cmd=$X, ...)
+              - pattern: os.spawnv(..., args=$X, ...)
+              - pattern: os.spawnv(..., source=$X, ...)
+              - pattern: os.spawnvp($X, ...)
+              - pattern: os.spawnvp(..., path=$X, ...)
+              - pattern: os.spawnvp(..., url=$X, ...)
+              - pattern: os.spawnvp(..., filename=$X, ...)
+              - pattern: os.spawnvp(..., file=$X, ...)
+              - pattern: os.spawnvp(..., cmd=$X, ...)
+              - pattern: os.spawnvp(..., args=$X, ...)
+              - pattern: os.spawnvp(..., source=$X, ...)
+              - pattern: os.execl($X, ...)
+              - pattern: os.execl(..., path=$X, ...)
+              - pattern: os.execl(..., url=$X, ...)
+              - pattern: os.execl(..., filename=$X, ...)
+              - pattern: os.execl(..., file=$X, ...)
+              - pattern: os.execl(..., cmd=$X, ...)
+              - pattern: os.execl(..., args=$X, ...)
+              - pattern: os.execl(..., source=$X, ...)
+              - pattern: os.execlp($X, ...)
+              - pattern: os.execlp(..., path=$X, ...)
+              - pattern: os.execlp(..., url=$X, ...)
+              - pattern: os.execlp(..., filename=$X, ...)
+              - pattern: os.execlp(..., file=$X, ...)
+              - pattern: os.execlp(..., cmd=$X, ...)
+              - pattern: os.execlp(..., args=$X, ...)
+              - pattern: os.execlp(..., source=$X, ...)
+              - pattern: os.execv($X, ...)
+              - pattern: os.execv(..., path=$X, ...)
+              - pattern: os.execv(..., url=$X, ...)
+              - pattern: os.execv(..., filename=$X, ...)
+              - pattern: os.execv(..., file=$X, ...)
+              - pattern: os.execv(..., cmd=$X, ...)
+              - pattern: os.execv(..., args=$X, ...)
+              - pattern: os.execv(..., source=$X, ...)
+              - pattern: os.execvp($X, ...)
+              - pattern: os.execvp(..., path=$X, ...)
+              - pattern: os.execvp(..., url=$X, ...)
+              - pattern: os.execvp(..., filename=$X, ...)
+              - pattern: os.execvp(..., file=$X, ...)
+              - pattern: os.execvp(..., cmd=$X, ...)
+              - pattern: os.execvp(..., args=$X, ...)
+              - pattern: os.execvp(..., source=$X, ...)
+              - pattern: subprocess.getoutput($X, ...)
+              - pattern: subprocess.getoutput(..., path=$X, ...)
+              - pattern: subprocess.getoutput(..., url=$X, ...)
+              - pattern: subprocess.getoutput(..., filename=$X, ...)
+              - pattern: subprocess.getoutput(..., file=$X, ...)
+              - pattern: subprocess.getoutput(..., cmd=$X, ...)
+              - pattern: subprocess.getoutput(..., args=$X, ...)
+              - pattern: subprocess.getoutput(..., source=$X, ...)
+              - pattern: subprocess.getstatusoutput($X, ...)
+              - pattern: subprocess.getstatusoutput(..., path=$X, ...)
+              - pattern: subprocess.getstatusoutput(..., url=$X, ...)
+              - pattern: subprocess.getstatusoutput(..., filename=$X, ...)
+              - pattern: subprocess.getstatusoutput(..., file=$X, ...)
+              - pattern: subprocess.getstatusoutput(..., cmd=$X, ...)
+              - pattern: subprocess.getstatusoutput(..., args=$X, ...)
+              - pattern: subprocess.getstatusoutput(..., source=$X, ...)
+              - pattern: asyncio.create_subprocess_shell($X, ...)
+              - pattern: asyncio.create_subprocess_shell(..., path=$X, ...)
+              - pattern: asyncio.create_subprocess_shell(..., url=$X, ...)
+              - pattern: asyncio.create_subprocess_shell(..., filename=$X, ...)
+              - pattern: asyncio.create_subprocess_shell(..., file=$X, ...)
+              - pattern: asyncio.create_subprocess_shell(..., cmd=$X, ...)
+              - pattern: asyncio.create_subprocess_shell(..., args=$X, ...)
+              - pattern: asyncio.create_subprocess_shell(..., source=$X, ...)
+              - pattern: commands.getoutput($X, ...)
+              - pattern: commands.getoutput(..., path=$X, ...)
+              - pattern: commands.getoutput(..., url=$X, ...)
+              - pattern: commands.getoutput(..., filename=$X, ...)
+              - pattern: commands.getoutput(..., file=$X, ...)
+              - pattern: commands.getoutput(..., cmd=$X, ...)
+              - pattern: commands.getoutput(..., args=$X, ...)
+              - pattern: commands.getoutput(..., source=$X, ...)
+              - pattern: pty.spawn($X, ...)
+              - pattern: pty.spawn(..., path=$X, ...)
+              - pattern: pty.spawn(..., url=$X, ...)
+              - pattern: pty.spawn(..., filename=$X, ...)
+              - pattern: pty.spawn(..., file=$X, ...)
+              - pattern: pty.spawn(..., cmd=$X, ...)
+              - pattern: pty.spawn(..., args=$X, ...)
+              - pattern: pty.spawn(..., source=$X, ...)
+              - pattern: subprocess.run($X, ..., shell=True, ...)
+              - pattern: subprocess.call($X, ..., shell=True, ...)
+              - pattern: subprocess.check_call($X, ..., shell=True, ...)
+              - pattern: subprocess.check_output($X, ..., shell=True, ...)
+              - pattern: subprocess.Popen($X, ..., shell=True, ...)
+          - focus-metavariable: $X

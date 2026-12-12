@@ -43,12 +43,13 @@ from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
 PLUGIN = "python-optimizer"
-AGENTES = ["preparador-codigo", "red-de-pruebas", "verificador-codigo"]
-SKILLS = ["preparador-codigo", "red-de-pruebas", "verificador-codigo", "flujo-codigo"]
-SUBCARPETAS_SKILL = "herramientas|plantilla_adaptador"
+AGENTES = ["preparador-codigo", "red-de-pruebas", "verificador-codigo", "auditor-seguridad", "corrector-seguridad"]
+SKILLS = ["preparador-codigo", "red-de-pruebas", "verificador-codigo", "flujo-codigo", "auditor-seguridad",
+          "corrector-seguridad"]
+SUBCARPETAS_SKILL = "herramientas|plantilla_adaptador|reglas"
 TEXTO = {".md", ".txt"}
 CODIGO = {".py", ".js", ".json", ".sh"}
-OMITIR = {"__pycache__"}
+OMITIR = {"__pycache__", ".ruff_cache", ".pytest_cache", ".mypy_cache"}
 
 # ---------------------------------------------------------------------------------------------------------------
 # Herramientas de Claude Code → OpenCode V2 (nombre de herramienta y acción de permiso)
@@ -70,6 +71,10 @@ POLITICA = {
     "red-de-pruebas": {"edit": "libre", "commit": False, "secretos": False},
     # el verificador nunca escribe en el proyecto ni lee secretos (en Claude Code lo impone ordenes_permitidas.py)
     "verificador-codigo": {"edit": "resultados", "commit": False, "secretos": True},
+    # el auditor no escribe en el proyecto (solo en <trabajo>/seguridad/) ni lee secretos (fase 2)
+    "auditor-seguridad": {"edit": "resultados", "commit": False, "secretos": True, "rutas": ["*/seguridad/*"]},
+    # el corrector escribe en su copia (los arreglos y seguridad/arreglos.json), sin commit y sin leer secretos (S3)
+    "corrector-seguridad": {"edit": "libre", "commit": False, "secretos": True},
 }
 #: dónde puede escribir un agente con edit «resultados» (convención de flujo-codigo: <trabajo>/verificacion/, o una
 #: carpeta verif* de la temporal)
@@ -77,6 +82,12 @@ RUTAS_RESULTADOS = ["*/verificacion/*", "*/Temp/verif*", "/tmp/verif*"]
 #: lo que el verificador no lee (la misma lista que ordenes_permitidas.py niega en Read, Grep y Glob)
 SECRETOS = ["*.env", "*/.env*", "*.pem", "*.key", "*.p12", "*.pfx", "*/id_*", "*secret*", "*credentials*",
             "*/secretos/*", "*/secrets/*", "*/.ssh/*", "*/.gnupg/*", "*/.aws/*", "*/.git/config"]
+#: las órdenes de git que se niegan, con y sin opciones entre «git» y el verbo (git -C <dir> push …)
+GIT_VERBO_PATRONES = ["git {verbo}", "git {verbo} *", "git * {verbo}", "git * {verbo} *"]
+#: `color:` de Claude Code (un nombre de su lista) → `color:` de OpenCode (hexadecimal). Un nombre que no esté aquí
+#: no se inventa: queda como comentario y sale en «sin traducir».
+COLORES = {"red": "#dc2626", "blue": "#2563eb", "green": "#16a34a", "yellow": "#ca8a04", "purple": "#7c3aed",
+           "orange": "#ea580c", "pink": "#db2777", "cyan": "#0891b2"}
 
 
 def reglas_texto(raiz_skills):
@@ -201,19 +212,26 @@ def permisos_agente(ident, tools):
         if a == "edit" and pol["edit"] == "resultados":
             continue
         reglas.append((a, "*", "allow", f"de tools: ({', '.join(t for t in tools if ACCION.get(HERRAMIENTAS.get(t, '')) == a)})"))
-    if pol.get("secretos") and "read" in acciones:
-        for patron in SECRETOS:
-            reglas.append(("read", patron, "deny", "nunca secretos (lo que lee sale hacia el modelo)"))
+    if pol.get("secretos"):
+        # read, y también grep y glob: un grep sobre una carpeta devuelve líneas de un .env igual que read (en Claude
+        # Code el gancho mira la ruta y el patrón de Grep y Glob). Se niega por el mismo patrón, sea cual sea el
+        # recurso con el que OpenCode case cada acción (la ruta o el patrón de búsqueda)
+        for accion in ("read", "grep", "glob"):
+            if accion in acciones:
+                for patron in SECRETOS:
+                    reglas.append((accion, patron, "deny", "nunca secretos (lo que lee sale hacia el modelo)"))
     if pol["edit"] == "resultados" and "edit" in acciones:
-        for ruta in RUTAS_RESULTADOS:
+        for ruta in pol.get("rutas", RUTAS_RESULTADOS):
             reglas.append(("edit", ruta, "allow", "Write solo para mediciones, capturas e informe (carpeta de resultados)"))
     # leer y escribir fuera de la carpeta de trabajo: las skills viven en la config de OpenCode y los resultados fuera
     reglas.append(("external_directory", "*", "allow", "las skills y la carpeta de resultados están fuera del proyecto"))
     if "shell" in acciones:
-        reglas.append(("shell", "git push *", "deny", "nunca push"))
-
+        # también con opciones delante del verbo («git -C <dir> push», «git -c x=y commit»): defensa en profundidad
+        for patron in GIT_VERBO_PATRONES:
+            reglas.append(("shell", patron.format(verbo="push"), "deny", "nunca push"))
         if not pol["commit"]:
-            reglas.append(("shell", "git commit *", "deny", "sin commit (norma del agente)"))
+            for patron in GIT_VERBO_PATRONES:
+                reglas.append(("shell", patron.format(verbo="commit"), "deny", "sin commit (norma del agente)"))
     for a in ("subagent", "question", "webfetch", "websearch"):
         reglas.append((a, "*", "deny", {"subagent": "los agentes no lanzan agentes (profundidad 1)",
                                          "question": "corre en segundo plano: no hay a quién preguntar",
@@ -229,6 +247,16 @@ def portar_agente(src, dst, ident, reglas, cuenta, sin_traducir, informe, parche
     desconocidas = [t for t in tools if t not in HERRAMIENTAS]
     perm = permisos_agente(ident, tools)
     lineas = ["---", f"description: {yaml_texto(campos.get('description', ''))}", "mode: subagent"]
+    rel = f"agents/{ident}.md"
+    color = campos.get("color", "").strip().strip("'\"")
+    if color:
+        if re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+            lineas.append(f"color: {yaml_texto(color.lower())}")
+        elif color.lower() in COLORES:
+            lineas.append(f"color: {yaml_texto(COLORES[color.lower()])}")
+        else:
+            lineas.append(f"# color de Claude Code «{color}» sin equivalente en hexadecimal")
+            sin_traducir.append({"fichero": rel, "linea": 0, "tipo": "color sin equivalente", "texto": color})
     if campos.get("model") and campos["model"] not in ("inherit",):
         lineas.append(f"# model de Claude Code «{campos['model']}» sin equivalente: hereda el modelo de la sesión")
     if "hooks" in campos:
@@ -237,7 +265,6 @@ def portar_agente(src, dst, ident, reglas, cuenta, sin_traducir, informe, parche
     for a, r, e, motivo in perm:
         lineas += [f"  # {motivo}", f"  - action: {yaml_texto(a)}", f"    resource: {yaml_texto(r)}", f"    effect: {e}"]
     lineas.append("---")
-    rel = f"agents/{ident}.md"
     cuerpo = traducir(cuerpo, reglas, cuenta, rel)
     pendientes = []
     restos(cuerpo, rel, RESTOS, pendientes)
@@ -255,7 +282,8 @@ def portar_agente(src, dst, ident, reglas, cuenta, sin_traducir, informe, parche
     dst.write_text("\n".join(lineas) + "\n" + cuerpo, encoding="utf-8", newline="\n")
     informe["agentes"][ident] = {"tools_claude": tools, "sin_equivalente": desconocidas,
                                  "permisos": [{"action": a, "resource": r, "effect": e, "motivo": m} for a, r, e, m in perm],
-                                 "descartado": [k for k in campos if k not in ("name", "description", "tools")]}
+                                 "color": COLORES.get(color.lower(), color) if color else None,
+                                 "descartado": [k for k in campos if k not in ("name", "description", "tools", "color")]}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -348,7 +376,7 @@ def cabecera_skill(ident, raiz_skills, origen_txt):
         f">   (la herramienta `skill` te da su «Base directory»). Las de otras skills están en `{raiz}/<skill>/…`.\n"
         f"> - Herramientas de OpenCode: `read`, `write`, `edit`, `glob`, `grep`, `shell`, `skill`, `subagent`. `shell`\n"
         f">   es Git Bash si la configuración lo fija (`\"shell\"` en opencode.jsonc); si no, en Windows es PowerShell 5.1.\n"
-        f"> - `shell` corta a los 2 minutos: en las herramientas largas (`suite.py`, `red.py`, `mutacion.py`,\n"
+        f"> - `shell` deja de esperar a los 2 minutos: en las herramientas largas (`suite.py`, `red.py`, `mutacion.py`,\n"
         f">   `verificar.py`) pasa `timeout` en milisegundos o `background: true`.\n"
         f"> - OpenCode no ejecuta ganchos de Claude Code: la barrera del verificador (`ordenes_permitidas.py`) no está.\n"
         f">   Sus formas de órdenes siguen valiendo como norma, pero nada las impone.\n"
@@ -447,7 +475,7 @@ def escribir_informe(destino, informe, reglas, sin_traducir):
           "- La configuración del proveedor (`providers`, `model`, `shell`): es de cada máquina, no del paquete.",
           "- Los permisos no limitan lo que escribe `shell`: un agente con `edit` denegado puede escribir con `echo >`.",
           "- Los ganchos (`ordenes_permitidas.py`, `fin_sin_pruebas.py`): OpenCode no los ejecuta. El verificador queda",
-          "  sin su barrera; los permisos de lectura de secretos la imitan solo para `read`, no para `shell`.",
+          "  sin su barrera; los permisos de lectura de secretos la imitan para `read`, `grep` y `glob`, no para `shell`.",
           "- Los LEEME y MANUAL para personas: solo se cambia «Claude Code» por «OpenCode».", ""]
     L += ["", f"## Sin traducir ({len(sin_traducir)})", "",
           "Menciones que quedan tras las reglas. No son errores por fuerza (un «Git Bash» o un LEEME para personas),",

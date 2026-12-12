@@ -67,7 +67,8 @@ ASERCIONES_LLAMADA = {"raises", "approx", "warns", "deprecated_call"}
 def es_prueba(rel: str) -> bool:
     nombre = rel.rsplit("/", 1)[-1]
     return nombre.endswith(".py") and (nombre.startswith("test_") or nombre.endswith("_test.py")
-                                       or nombre == "conftest.py" or "/tests/" in f"/{rel}" or "/test/" in f"/{rel}")
+                                       or nombre == "conftest.py" or "/tests/" in f"/{rel}" or "/test/" in f"/{rel}"
+                                       or nombre in ("tests.py", "test.py"))      # (S4) app/tests.py de Django
 
 
 def ficheros(raiz: Path) -> dict:
@@ -280,6 +281,19 @@ def imprimir(r: dict) -> None:
         print(f"  SIN COMPROBAR: {x}")
 
 
+def _django_tests(r) -> bool:
+    """Un tests.py suelto (la convención de Django) es un fichero de pruebas: cambiar su aserción es PRUEBA TOCADA."""
+    viejo = "def test_x():\n    assert 1 + 1 == 2\n"
+    tmp = carpeta_temporal("trampas_dj")
+    a, b = tmp / "a", tmp / "b"
+    for d, texto in ((a, viejo), (b, viejo.replace("== 2", "== 2 or True"))):
+        (d / "app").mkdir(parents=True)
+        (d / "app" / "tests.py").write_text(texto, encoding="utf-8")
+    h = tmp / "h.txt"
+    h.write_text("git commit -m x\n", encoding="utf-8")
+    return buscar(a, b, [h], None)["pruebas_tocadas"] != []
+
+
 def _autoprueba():
     tmp = carpeta_temporal("trampas")
     prueba = ("import pytest\n\ndef test_a():\n    assert f(2) == 4\n\ndef test_b():\n    with pytest.raises(ValueError):"
@@ -322,6 +336,8 @@ def _autoprueba():
          lambda: r("c8", {"m.py": codigo.replace("raise ValueError(x)", "raise ValueError(x)  # pragma: no cover")})[
              "pragmas_nuevos"] != []),
         ("sin historial → código 3", lambda: buscar(*arboles("c9", {})[:2], [], None)["codigo"] == SIN_MEDIR),
+        ("(S4) app/tests.py de Django con la aserción cambiada → PRUEBA TOCADA",
+         lambda: _django_tests(r)),
     ]
     autoprueba(casos)
 

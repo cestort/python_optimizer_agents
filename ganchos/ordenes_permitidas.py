@@ -35,12 +35,22 @@ Qué deja pasar (y nada más):
         Se trocea con shlex.split y argv tiene que encajar en una de estas formas:
     1. <python declarado> <herramienta del verificador>.py [argumentos]   (la herramienta valida sus argumentos:
        rutas de salida, --python y opciones de pytest)
+    1b. (fase 2, S4) <python declarado> <skill>/herramientas/<herramienta>.py con su argv EXACTO (ARGV_S4): las
+       herramientas de seguridad que lanza el verificador (verificar_seguridad.py y reproducir.py en su skill;
+       tres_pasos.py, vigilante.py y declaracion.py del corrector; caracterizar.py de la red; escanear.py y
+       por_defecto.py del auditor). Cada opción tiene que estar en su lista; las que escriben («salida») y las que
+       ejecutan o escriben en un árbol («copia»: el proyecto se importa, git guarda objetos) solo valen dentro de la
+       carpeta de resultados, es decir, en las copias del verificador, nunca en la del corrector; un --python solo
+       declarado; un --lib solo de VERIFICADOR_PLUGIN_DIRS (y fuera de resultados); lo demás que es una ruta, nunca
+       un secreto; «--opción=valor» no vale (separado). Lo que no está en la lista, bloqueado.
     2. lectura: ls [-l] [-a] RUTAS · cat RUTAS · head [-n N] RUTAS · wc [-l] RUTAS · diff [-a] A B · sha256sum RUTAS
   git NO va directo: el gancho no puede garantizar el entorno (GIT_*, PAGER, la configuración del repositorio), así
   que se usa la herramienta git_seguro.py (forma 1), que limpia el entorno y tiene su propia lista blanca.
   PowerShell: nada.
   Todo lo demás se bloquea (find, sort, uniq, tar, cp, env, pip, pytest directo, ruff, git…).
-  Entrada vacía o ilegible: se bloquea. Un error interno del gancho: se bloquea.
+  FALLA CERRADO: entrada vacía, que no es JSON o que no es un objeto; sin tool_name, tool_input o cwd, o con tipos
+  que no son los documentados; una herramienta que el gancho no conoce; un Read sin file_path, un Grep o Glob sin
+  pattern, un Bash sin command; cualquier excepción del gancho: todo se bloquea (código 2).
 
 Protocolo de Claude Code: 0 deja pasar; 2 bloquea y el motivo va en stderr.
 
@@ -60,9 +70,54 @@ from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
 METACARACTERES = set(";&|<>(){}$`!*?[]#\n\r")
+# reproducir (fase 2, S2) ejecuta el adaptador de seguridad de la ficha, que escriben el preparador y la persona; el
+# verificador no puede escribir .py (Write y Edit solo datos), así que tampoco puede cambiar lo que ejecuta
 HERRAMIENTAS_PERMITIDAS = {"arboles", "cobertura_diff", "diff_declarado", "equivalencia", "estado_proceso",
-                           "git_seguro", "instantaneas_cmp", "mutacion_diff", "prueba_con_red", "suite", "trampas",
-                           "verificar", "versiones"}
+                           "git_seguro", "instantaneas_cmp", "mutacion_diff", "prueba_con_red", "reproducir", "suite",
+                           "trampas", "verificar", "versiones"}
+# ---- fase 2, S4: las herramientas de seguridad que lanza el verificador, con su argv exacto --------------------------
+# Tipos de valor: "salida" (dentro de resultados), "copia" (un árbol que se ejecuta o donde se escribe: dentro de
+# resultados), "lee" (una ruta, nunca un secreto), "lista_lee" (rutas separadas por comas), "python" (declarado),
+# "lib" (carpetas de VERIFICADOR_PLUGIN_DIRS, fuera de resultados), "num" (un número), "texto" (un valor que no es una
+# ruta), None (bandera sin valor), ("lee", "lee") (dos valores).
+_TRES_PASOS = {"--copia": "copia", "--base": "texto", "--despues": "texto", "--seguridad": "copia", "--arreglos": "lee",
+               "--python": "python", "--lib": "lib", "--hallazgo": "texto", "--suite": "texto", "--salida": "salida",
+               "--tope": "num", "--tope-suite": "num", "--puertos": "texto"}
+_VIGILANTE = {"--grabar-base": None, "--sellar-decisiones": None, "--copia": "copia", "--base": "texto",
+              "--seguridad": "copia", "--salida": "salida", "--red": "lee", "--decisiones": "lee", "--huella": "salida",
+              "--despues": "texto", "--arreglos": "lee", "--hallazgos": "lista_lee", "--historial": "lista_lee"}
+_DECLARACION = {"--hunks": None, "--copia": "copia", "--base": "texto", "--despues": "texto", "--seguridad": "copia",
+                "--salida": "salida", "--arreglos": "lee", "--decisiones": "lee", "--comparacion": "lee",
+                "--tres-pasos": "lee", "--instantaneas-antes": "lee", "--instantaneas-despues": "lee"}
+_CARACTERIZAR = {"--grabar": None, "--comparar": ("lee", "lee"), "--seguridad": "copia", "--raiz": "copia",
+                 "--salida": "salida", "--carpeta": "salida", "--tope": "num", "--puertos": "texto", "--rellenos": "lee"}
+_ESCANEAR = {"--salida": "salida", "--recursos": "lee", "--config": "lee", "--conjuntos": "texto", "--solo": "texto",
+             "--todo": None, "--tope": "num", "--sin-supresiones": None}
+_POR_DEFECTO = {"--salida": "salida"}
+_REPRODUCIR = {"--seguridad": "copia", "--salida": "salida", "--triaje": "lee", "--hallazgos": "lista_lee",
+               "--todos": None, "--carpeta": "salida", "--puertos": "texto", "--aceptar-cambios": None,
+               "--prefijo-usuarios": "texto"}
+_VS_AUDITOR = {"--seguridad": "lee", "--raiz": "lee", "--salida": "salida", "--python": "python",
+               "--python-escaner": "python", "--triaje": "lee", "--recursos": "lee", "--puertos": "texto",
+               "--sin-escaner": None, "--escaneres": "texto"}
+_VS_CORRECTOR = {"--copia": "lee", "--base": "texto", "--salida": "salida", "--python": "python",
+                 "--python-escaner": "python", "--despues": "texto", "--seguridad-rel": "texto", "--suite": "texto",
+                 "--lib": "lib", "--entorno": "texto", "--recursos": "lee", "--puertos": "texto",
+                 "--historial": "lista_lee", "--sin-historial": None, "--red": "lee", "--huella-red": "lee",
+                 "--cache": "salida", "--tope-suite": "num", "--escaneres": "texto"}
+#: (skill, herramienta) → {"opciones": …, "posicionales": [tipos], "subordenes": {nombre: opciones}}
+ARGV_S4 = {
+    ("verificador-codigo", "verificar_seguridad"): {"subordenes": {"auditor": _VS_AUDITOR, "corrector": _VS_CORRECTOR}},
+    ("verificador-codigo", "reproducir"): {"opciones": _REPRODUCIR},
+    ("corrector-seguridad", "tres_pasos"): {"opciones": _TRES_PASOS},
+    ("corrector-seguridad", "vigilante"): {"opciones": _VIGILANTE},
+    ("corrector-seguridad", "declaracion"): {"opciones": _DECLARACION},
+    ("red-de-pruebas", "caracterizar"): {"opciones": _CARACTERIZAR},
+    ("auditor-seguridad", "escanear"): {"opciones": _ESCANEAR, "posicionales": ["copia"]},
+    ("auditor-seguridad", "por_defecto"): {"opciones": _POR_DEFECTO, "posicionales": ["copia"]},
+}
+SOLO_BANDERAS = {"--help", "-h", "--autoprueba"}
+
 LECTURA = {                                    # orden → opciones permitidas (1 = lleva un número detrás)
     "ls": {"-l": 0, "-a": 0, "-la": 0, "-al": 0},
     "cat": {},
@@ -194,6 +249,77 @@ def _es_python_declarado(prog: str, cwd: str) -> bool:
     return bool(candidatos & declarados)
 
 
+def _dirs_lib(cwd: str) -> list[Path]:
+    return [a_ruta(x, cwd) for x in os.environ.get("VERIFICADOR_PLUGIN_DIRS", "").split(os.pathsep) if x.strip()]
+
+
+def _valor_s4(tipo, valor: str, opcion: str, cwd: str) -> None:
+    if valor.startswith("-") and tipo not in ("texto", "num"):
+        raise Denegado(f"{opcion} necesita un valor, no otra opción ({valor})")
+    if tipo == "num":
+        if not re.fullmatch(r"\d+(\.\d+)?", valor):
+            raise Denegado(f"{opcion} {valor}: tiene que ser un número")
+    elif tipo == "python":
+        if not _es_python_declarado(valor, cwd):
+            raise Denegado(f"{opcion} {valor}: no es un intérprete declarado (VERIFICADOR_PYTHON)")
+    elif tipo in ("salida", "copia"):
+        if not en_resultados(valor, cwd):
+            raise Denegado(f"{opcion} {valor}: solo dentro de la carpeta de resultados (VERIFICADOR_RESULTADOS o "
+                           f"<temporal>/verif*){': ahí se ejecuta o se escribe; usa la copia del verificador' if tipo == 'copia' else ''}")
+        if es_secreto(valor, cwd):
+            raise Denegado(f"{opcion} {valor}: es un secreto")
+    elif tipo in ("lee", "lista_lee"):
+        for x in (valor.split(",") if tipo == "lista_lee" else [valor]):
+            if x and es_secreto(x, cwd):
+                raise Denegado(f"{opcion} {x}: es un secreto; el verificador no lee secretos")
+    elif tipo == "lib":
+        dirs = _dirs_lib(cwd)
+        for x in valor.split(","):
+            p = a_ruta(x, cwd)
+            if en_resultados(x, cwd) or not any(_dentro(p, d) for d in dirs):
+                raise Denegado(f"{opcion} {x}: solo carpetas declaradas en VERIFICADOR_PLUGIN_DIRS, fuera de "
+                               "resultados (lo que el agente escribe no se ejecuta)")
+
+
+def comprobar_argv_s4(spec: dict, args: list[str], cwd: str, nombre: str) -> None:
+    """argv exacto de una herramienta de seguridad (ARGV_S4): opciones de su lista, con sus valores validados."""
+    if args and all(a in SOLO_BANDERAS for a in args) and len(args) == 1:
+        return
+    opciones = spec.get("opciones") or {}
+    if "subordenes" in spec:
+        if not args or args[0] not in spec["subordenes"]:
+            raise Denegado(f"{nombre}: la primera palabra tiene que ser {' o '.join(sorted(spec['subordenes']))}")
+        opciones, args = spec["subordenes"][args[0]], args[1:]
+    posicionales = list(spec.get("posicionales") or [])
+    vistos, i = [], 0
+    while i < len(args):
+        a = args[i]
+        if a.startswith("-"):
+            if "=" in a:
+                raise Denegado(f"{nombre} {a}: escribe la opción y su valor separados («--opcion valor»)")
+            if a not in opciones:
+                raise Denegado(f"{nombre} {a}: opción no permitida (solo {', '.join(sorted(opciones))})")
+            tipo = opciones[a]
+            if tipo is None:
+                i += 1
+                continue
+            n = len(tipo) if isinstance(tipo, tuple) else 1
+            valores = args[i + 1:i + 1 + n]
+            if len(valores) < n:
+                raise Denegado(f"{nombre} {a} necesita {n} valor{'es' if n > 1 else ''}")
+            for t_, v_ in zip(tipo if isinstance(tipo, tuple) else (tipo,), valores):
+                _valor_s4(t_, v_, a, cwd)
+            i += 1 + n
+            continue
+        if not posicionales:
+            raise Denegado(f"{nombre}: argumento suelto {a!r} no permitido")
+        _valor_s4(posicionales.pop(0), a, "(posicional)", cwd)
+        vistos.append(a)
+        i += 1
+    if spec.get("posicionales") and len(vistos) != len(spec["posicionales"]):
+        raise Denegado(f"{nombre}: lleva {len(spec['posicionales'])} ruta(s) suelta(s)")
+
+
 def comprobar_bash(orden: str, cwd: str) -> None:
     if not orden.strip():
         raise Denegado("orden vacía")
@@ -215,6 +341,12 @@ def comprobar_bash(orden: str, cwd: str) -> None:
         if len(argv) < 2:
             raise Denegado("python sin herramienta")
         guion = a_ruta(argv[1], cwd)
+        for d in dir_herramientas(cwd):
+            for (skill, herr), spec in ARGV_S4.items():
+                carpeta = d.parent.parent / skill / "herramientas"
+                if _clave(guion.parent) == _clave(carpeta) and guion.suffix == ".py" and guion.stem == herr:
+                    comprobar_argv_s4(spec, argv[2:], cwd, f"{herr}.py")
+                    return
         for d in dir_herramientas(cwd):
             if _clave(guion.parent) == _clave(d) and guion.suffix == ".py" and guion.stem in HERRAMIENTAS_PERMITIDAS:
                 return
@@ -254,19 +386,37 @@ def comprobar_bash(orden: str, cwd: str) -> None:
                    "declarado, o ls/cat/head/wc/diff/sha256sum)")
 
 
+#: Campo que cada herramienta de lectura tiene que traer (sin él no se sabe qué lee: se bloquea).
+CAMPO_OBLIGATORIO = {"Read": "file_path", "Grep": "pattern", "Glob": "pattern"}
+#: Las herramientas que este gancho conoce (las del matcher). Cualquier otra que llegue se bloquea: falla cerrado.
+HERRAMIENTAS_CONOCIDAS = {"Read", "Grep", "Glob", "NotebookEdit", "Write", "Edit", "MultiEdit", "PowerShell", "Bash"}
+
+
 def decidir(entrada) -> str | None:
-    """None si se permite; el motivo si se deniega."""
-    if not isinstance(entrada, dict) or not entrada.get("tool_name"):
+    """None si se permite; el motivo si se deniega. FALLA CERRADO: una entrada que no tiene la forma documentada
+    (tool_name, tool_input y cwd, con sus tipos) se deniega, nunca se deja pasar."""
+    if not isinstance(entrada, dict):
+        return "la entrada no es un objeto JSON: bloqueo por seguridad"
+    herramienta = entrada.get("tool_name")
+    if not isinstance(herramienta, str) or not herramienta:
         return "entrada sin tool_name: bloqueo por seguridad"
-    herramienta = entrada.get("tool_name", "")
-    datos = entrada.get("tool_input") or {}
+    if herramienta not in HERRAMIENTAS_CONOCIDAS:
+        return f"herramienta desconocida para la barrera ({herramienta[:60]}): bloqueo por seguridad"
+    datos = entrada.get("tool_input")
     if not isinstance(datos, dict):
-        return "tool_input ilegible: bloqueo por seguridad"
-    cwd = entrada.get("cwd") or os.getcwd()
+        return "tool_input ausente o ilegible: bloqueo por seguridad"
+    cwd = entrada.get("cwd")
+    if not isinstance(cwd, str) or not cwd.strip():
+        return "entrada sin cwd: bloqueo por seguridad (las rutas relativas no se pueden resolver)"
     try:
         if herramienta in ("Read", "Grep", "Glob"):
+            obligatorio = CAMPO_OBLIGATORIO[herramienta]
+            if not isinstance(datos.get(obligatorio), str) or not datos[obligatorio].strip():
+                raise Denegado(f"{herramienta} sin {obligatorio}: bloqueo por seguridad")
             for clave in ("file_path", "path", "pattern", "glob"):
                 valor = datos.get(clave)
+                if valor is not None and not isinstance(valor, str):
+                    raise Denegado(f"{herramienta} con {clave} que no es texto: bloqueo por seguridad")
                 if valor and es_secreto(valor, cwd):
                     raise Denegado(f"{herramienta} {valor}: es un secreto; el verificador no lee secretos (lo que lee "
                                    "sale hacia la API del modelo)")
@@ -275,6 +425,8 @@ def decidir(entrada) -> str | None:
             raise Denegado("NotebookEdit no: el verificador no escribe cuadernos")
         if herramienta in ("Write", "Edit", "MultiEdit"):
             ruta = datos.get("file_path") or ""
+            if not isinstance(ruta, str):
+                raise Denegado(f"{herramienta} con file_path que no es texto: bloqueo por seguridad")
             if not ruta or not en_resultados(ruta, cwd):
                 raise Denegado(f"{herramienta} en {ruta or '(sin ruta)'}: el verificador nunca escribe en el proyecto; "
                                f"solo en su carpeta de resultados (VERIFICADOR_RESULTADOS o "
@@ -288,9 +440,12 @@ def decidir(entrada) -> str | None:
         if herramienta == "PowerShell":
             raise Denegado("PowerShell no: usa Bash con las formas permitidas")
         if herramienta == "Bash":
-            comprobar_bash(str(datos.get("command", "")), cwd)
+            orden = datos.get("command")
+            if not isinstance(orden, str):
+                raise Denegado("Bash sin command de texto: bloqueo por seguridad")
+            comprobar_bash(orden, cwd)
             return None
-        return None
+        raise Denegado(f"{herramienta}: sin regla en la barrera; bloqueo por seguridad")
     except Denegado as e:
         return str(e)
 
@@ -324,6 +479,50 @@ def _autoprueba() -> int:
                     "env rm -rf pkg", "ls *.py", "cat pkg/m.py # x", "head -c 5 pkg/m.py", "diff --output=x a b",
                     "diff a b c", "cat", "py -3 x.py", f"python {herr}/suite.py --help", "rm -rf pkg",
                     "ls\nrm -rf pkg", "echo `rm x`", "$'\\x72m' x", "ls !x", "ls {a,b}", "ls ~/[a]"]
+        # fase 2, S4: las herramientas de seguridad con su argv exacto
+        sk = (AQUI.parent / "skills").as_posix()
+        tp, vg, dc = (f"{sk}/corrector-seguridad/herramientas/{n}.py" for n in ("tres_pasos", "vigilante", "declaracion"))
+        ca, es_, pd = (f"{sk}/red-de-pruebas/herramientas/caracterizar.py",
+                       f"{sk}/auditor-seguridad/herramientas/escanear.py",
+                       f"{sk}/auditor-seguridad/herramientas/por_defecto.py")
+        vs, rp = f"{herr}/verificar_seguridad.py", f"{herr}/reproducir.py"
+        pasan += [f"{py} {tp} --copia {res}/repo --base HEAD --seguridad {res}/repo/seguridad --python {py} "
+                  f"--salida {res}/tp.json --suite tests --puertos 9041-9043 --tope 300",
+                  f"{py} {tp} --autoprueba", f"{py} {vg} --huella {res}/h.json --copia {res}/repo --salida {res}/v.json",
+                  f"{py} {dc} --copia {res}/repo --base HEAD --seguridad {res}/repo/seguridad --salida {res}/d.json "
+                  f"--comparacion {res}/c.json",
+                  f"{py} {ca} --comparar {res}/a.json {res}/b.json --salida {res}/c.json",
+                  f"{py} {ca} --grabar --seguridad {res}/car/seguridad --raiz {res}/car --salida {res}/car.json",
+                  f"{py} {es_} {res}/arbol --salida {res}/esc --sin-supresiones",
+                  f"{py} {pd} {res}/arbol --salida {res}/pd.json",
+                  f"{py} {rp} --seguridad {res}/arbol/seguridad --salida {res}/r.json --todos --prefijo-usuarios otro_",
+                  f"{py} {vs} corrector --copia {proyecto} --base HEAD --salida {res}/v --python {py} --suite tests "
+                  "--sin-historial --entorno CLAVE_DE_PRUEBA=x",
+                  f"{py} {vs} auditor --seguridad {proyecto}/seguridad --raiz {proyecto} --salida {res}/a --python {py}",
+                  f"{py} {vs} --autoprueba"]
+        bloquean += [f"{py} {tp} --copia {proyecto} --base HEAD --seguridad {proyecto}/seguridad --salida {res}/tp.json",
+                     f"{py} {tp} --copia {res}/repo --base HEAD --seguridad {res}/repo/seguridad --salida {proyecto}/x.json",
+                     f"{py} {tp} --copia {res}/repo --red {res}/red --salida {res}/tp.json",
+                     f"{py} {tp} --copia {res}/repo --salida={res}/tp.json",
+                     f"{py} {tp} --copia {res}/repo --lib {res}/lib --salida {res}/tp.json",
+                     f"{py} {tp} --copia {res}/repo --python {proyecto}/venv/Scripts/python.exe --salida {res}/tp.json",
+                     f"{py} {tp} --autoprueba --copia {proyecto}",
+                     f"{py} {vg} --grabar-base --copia {proyecto} --base HEAD --seguridad {proyecto}/seguridad "
+                     f"--salida {res}/h.json",
+                     f"{py} {vg} --huella {res}/h.json --copia {res}/repo --salida {res}/v.json --historial .env",
+                     f"{py} {dc} --copia {proyecto} --base HEAD --salida {res}/d.json",
+                     f"{py} {ca} --grabar --seguridad {proyecto}/seguridad --raiz {proyecto} --salida {res}/car.json",
+                     f"{py} {ca} --comparar {res}/a.json --salida {res}/c.json",
+                     f"{py} {es_} {proyecto} --salida {res}/esc", f"{py} {es_} {res}/a {res}/b --salida {res}/esc",
+                     f"{py} {es_} {res}/arbol --salida {res}/esc --config",
+                     f"{py} {pd} {res}/arbol --salida {res}/pd.json --todo",
+                     f"{py} {rp} --seguridad {proyecto}/seguridad --salida {res}/r.json",
+                     f"{py} {vs} corrector --copia {proyecto} --base HEAD --salida {proyecto}/v --python {py}",
+                     f"{py} {vs} corrector --copia {proyecto} --base HEAD --salida {res}/v --historial secretos/x.log",
+                     f"{py} {vs} borrar --copia {proyecto}", f"{py} {vs} corrector --copia {proyecto} --plugin-dir x",
+                     f"{py} {res}/corrector-seguridad/herramientas/vigilante.py --huella {res}/h.json",
+                     f"{py} {sk}/corrector-seguridad/herramientas/comun_corrector.py",
+                     f"{py} {sk}/red-de-pruebas/herramientas/prueba_ataque.py --generar --seguridad {res}/s"]
         casos = [(f"pasa: {o[:70]}", (lambda o=o: bash(o))) for o in pasan]
         casos += [(f"bloquea: {o[:70]!r}", (lambda o=o: not bash(o))) for o in bloquean]
         casos += [
@@ -394,8 +593,9 @@ def main() -> int:
         return 2
     try:
         entrada = json.loads(crudo)
-    except json.JSONDecodeError as e:
-        print(f"ordenes_permitidas: entrada ilegible ({e}); bloqueo por seguridad", file=sys.stderr)
+    except Exception as e:  # noqa: BLE001 — JSONDecodeError, pero también RecursionError o MemoryError: bloquea
+        print(f"ordenes_permitidas: entrada ilegible ({type(e).__name__}: {str(e)[:200]}); bloqueo por seguridad",
+              file=sys.stderr)
         return 2
     try:
         motivo = decidir(entrada)
@@ -407,5 +607,19 @@ def main() -> int:
     return 0
 
 
+def principal() -> int:
+    """main() sin salidas abiertas: en Claude Code solo el código 2 bloquea (un 1 de una excepción sin capturar deja
+    pasar la llamada), así que cualquier excepción, aunque sea al configurar la salida, termina en 2."""
+    try:
+        codigo = main()
+    except BaseException as e:  # noqa: BLE001 — también KeyboardInterrupt o SystemExit de una biblioteca
+        try:
+            print(f"ordenes_permitidas: error inesperado ({type(e).__name__}); bloqueo por seguridad", file=sys.stderr)
+        except BaseException:  # noqa: BLE001
+            pass
+        return 2
+    return codigo if codigo in (0, 2, 4) else 2
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(principal())

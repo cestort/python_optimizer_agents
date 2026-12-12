@@ -1,0 +1,37 @@
+rules:
+  - id: cors-comodin-con-credenciales
+    languages: [python]
+    severity: ERROR
+    message: >-
+      CORS abierto a cualquier origen y con credenciales: una página de cualquier sitio puede hacer peticiones con la
+      sesión de quien la visita y leer las respuestas. Pon la lista de orígenes permitidos, no «*» ni una expresión
+      que case con todo.
+    metadata:
+      categoria: A2
+      familia: por_defecto
+      category: security
+      confidence: HIGH
+      impact: HIGH
+      likelihood: MEDIUM
+      cwe: "CWE-942: Permissive Cross-domain Policy with Untrusted Domains"
+    pattern-either:
+      - patterns:
+          - pattern: $APP.add_middleware(CORSMiddleware, ...)
+          - pattern-either:
+              - pattern: $APP.add_middleware(..., allow_origins=["*"], ...)
+              - pattern: $APP.add_middleware(..., allow_origin_regex=".*", ...)
+              - pattern: $APP.add_middleware(..., allow_origin_regex=".+", ...)
+          - pattern: $APP.add_middleware(..., allow_credentials=True, ...)
+      - patterns:
+          - pattern: Middleware(CORSMiddleware, ...)
+          - pattern: Middleware(..., allow_origins=["*"], ...)
+          - pattern: Middleware(..., allow_credentials=True, ...)
+      - patterns:
+          - pattern: CORS(..., supports_credentials=True, ...)
+          - pattern-not: CORS(..., origins=$O, ...)
+          - pattern-not: CORS(..., resources=$R, ...)
+      - patterns:
+          - pattern: CORS(..., supports_credentials=True, ...)
+          - pattern-either:
+              - pattern: CORS(..., origins="*", ...)
+              - pattern: CORS(..., origins=["*"], ...)

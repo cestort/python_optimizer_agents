@@ -2,401 +2,266 @@
 
 [English](README.md) · **Español**
 
-Agentes de IA que te ayudan a **cambiar el código de tu aplicación Flask, Django o FastAPI sin romper lo que
-funciona**. Antes de que nadie toque nada fijan lo que hace hoy el código; después del cambio vuelven a medirlo por su
-cuenta y te dicen, con pruebas, si el comportamiento cambió. Funcionan dentro de
-[Claude Code](https://claude.com/claude-code), donde se instalan como plugin, y hay una versión para OpenCode.
+![Infografía: los dos caminos (cambiar código y arreglar seguridad), con las herramientas que miden, el modelo que interpreta y el verificador que vuelve a medir](docs/infografia/infografia_es.png)
 
-Está pensado para quien escribe aplicaciones en Python pero no es experto en pruebas ni en seguridad. Pides en
-palabras normales: *«prepara este proyecto»*, *«deja una red de pruebas sobre `pedidos/calculos.py` antes de
-refactorizarlo»*, *«comprueba que mi refactor no cambia nada»*. Los agentes trabajan en copias de tu repositorio y te
-devuelven un informe con su prueba y las decisiones que son tuyas.
+<sub>Versión animada: [`docs/infografia/infografia_es.gif`](docs/infografia/infografia_es.gif).</sub>
 
-> **Estado: fase 1 de 4, experimental.** Probado en una aplicación Django real (unas 1600 pruebas), en
-> [CTFd](https://github.com/CTFd/CTFd) (Flask, 752 pruebas), en la
-> [plantilla full-stack de FastAPI](https://github.com/fastapi/full-stack-fastapi-template) y en tres miniaplicaciones
-> sintéticas. Lee [Lo que no garantiza](#lo-que-no-garantiza) antes de usarlo.
+Agentes para [Claude Code](https://code.claude.com/docs) que te ayudan a **cambiar una aplicación Flask, Django o
+FastAPI sin romper lo que ya funciona**, y a **encontrar y arreglar problemas de seguridad**. También funcionan en
+OpenCode, con los límites que se explican [más abajo](#opencode).
 
----
+**Para quién es:** para quien escribe aplicaciones web en Python sin ser experto en pruebas ni en seguridad. Pides
+las cosas con palabras normales:
+- *«Prepara este proyecto».*
+- *«Pon una red de pruebas alrededor de `pedidos/calculos.py` antes de que lo refactorice».*
+- *«Comprueba que mi refactorización no cambia nada».*
+- *«Revisa la seguridad de esta aplicación y arregla lo que yo elija».*
 
-## Contenido
+Los agentes trabajan sobre copias de tu repositorio. Cada uno te entrega un informe con sus pruebas y las decisiones
+que te tocan a ti.
 
-- [Qué trae](#qué-trae)
-- [Las prioridades y las cuatro fases](#las-prioridades-y-las-cuatro-fases)
-- [Cómo funciona](#cómo-funciona)
-- [Qué garantiza](#qué-garantiza)
-- [Lo que no garantiza](#lo-que-no-garantiza)
-- [Requisitos](#requisitos)
-- [Instalación (Claude Code)](#instalación-claude-code)
-- [Instalación (OpenCode)](#instalación-opencode)
-- [Tus contenedores de producción](#tus-contenedores-de-producción)
-- [Primer uso, paso a paso](#primer-uso-paso-a-paso)
-- [Las herramientas a mano: un ejemplo con una miniaplicación](#las-herramientas-a-mano-un-ejemplo-con-una-miniaplicación)
-- [Seguridad: qué tocan y qué no](#seguridad-qué-tocan-y-qué-no)
-- [Códigos de salida](#códigos-de-salida)
-- [Las pruebas del propio repositorio](#las-pruebas-del-propio-repositorio)
-- [Estructura del repositorio](#estructura-del-repositorio)
-- [Idioma](#idioma)
-- [Licencia y créditos](#licencia-y-créditos)
+**Cómo funciona, en dos líneas:** las herramientas deterministas miden (pytest, cobertura, mutación, bandit,
+semgrep…), el modelo interpreta, y un verificador independiente vuelve a medir antes de que nada cuente como «igual»
+o «seguro». Las herramientas no mandan nada de tu proyecto a internet. El modelo, en cambio, sí lee tu código: ver
+[Privacidad](#privacidad).
+
+> **Estado: experimental.**
+> - **La fase 1 (solidez)** está completa. Se probó en una aplicación Django real (unas 1 600 pruebas), en
+>   [CTFd](https://github.com/CTFd/CTFd) (Flask) y en la
+>   [plantilla full-stack de FastAPI](https://github.com/fastapi/full-stack-fastapi-template).
+> - **La fase 2 (seguridad)** es experimental: el auditor, el corrector y el verificador de seguridad se han medido
+>   solo en aplicaciones de prueba pequeñas, construidas por otro agente, todavía no en proyectos reales. Cada bloque
+>   tuvo un examen con un criterio fijado antes de medir. Lo cumplieron las comprobaciones en marcha del auditor. No
+>   lo cumplieron las herramientas estáticas solas, los tres pasos del corrector (24 de 30 arreglos demostrados, frente
+>   al 85 % pedido) ni el verificador de seguridad (aceptó 7 de 11 arreglos buenos, frente al 90 % pedido). En el
+>   verificador, las cuatro buenas rechazadas tenían una sola causa: dos hallazgos iguales de semgrep en la misma
+>   línea se emparejaban mal. Está arreglado y tiene su prueba, pero no se ha vuelto a medir con un examen nuevo. Las
+>   cifras, y lo que no dicen, están en [`LIMITACIONES.md`](LIMITACIONES.md).
+>
+> Todo se midió en Windows. Lee los [límites](#qué-no-hace-y-límites-principales) antes de usarlo.
 
 ---
 
 ## Qué trae
 
-Tres agentes y una guía para la sesión principal:
+| Nombre | Tipo | Qué hace | ¿Cambia código? |
+|---|---|---|---|
+| `preparador-codigo` | agente + skill | Reconoce el proyecto y lo arranca aislado: venv propio, base de datos de usar y tirar del mismo motor que producción y sin servicios externos. **Antes de correr nada comprueba que la base, la caché, la cola y el correo de prueba no apuntan a servicios reales.** Deja la línea base de las pruebas (orden fijo y aleatorio; lo que cambia entre pasadas es «inestable») y la cobertura de ramas. Para seguridad, además, redacta el borrador de la ficha del proyecto y del adaptador, y descarga una vez los datos sin conexión de los escáneres. | No (trabaja fuera de tu repositorio) |
+| `red-de-pruebas` | agente + skill | **La red de pruebas.** Antes de que nadie toque el código fija lo que hace hoy: el «oro» (cada llamada con su resultado), las instantáneas HTTP, pruebas de caracterización, fallos sembrados y mutación. Lo que no cubre lo declara **«sin red»**. Antes de un arreglo de seguridad graba también la matriz de acceso, las cabeceras y las cookies, y una prueba de ataque por hallazgo elegido que falla hoy. | Añade pruebas, en una copia |
+| `verificador-codigo` | agente + skill | **El verificador.** Tras el cambio vuelve a medirlo todo por su cuenta y busca trampas: oros regrabados, pruebas tocadas, `skip` nuevos, `--no-verify`. Da un veredicto y una tabla que comprueba cada afirmación del informe del cambio. En seguridad (experimental), repite los hallazgos del auditor antes de que elijas y vuelve a medir los arreglos del corrector después. | No |
+| `auditor-seguridad` | agente + skill | **El auditor de seguridad (experimental).** Pasa escáneres locales y sin conexión: bandit, ruff `S`, semgrep con reglas locales, detect-secrets y osv-scanner con base local. Lee los ajustes de producción ya cargados. Con la ficha del proyecto confirmada, prueba además la aplicación en marcha en 127.0.0.1: quién entra a qué, datos de otros usuarios, CSRF, redirecciones abiertas, cabeceras, cookies, CORS. Explica cada hallazgo en lenguaje llano. | No |
+| `corrector-seguridad` | agente + skill | **El corrector de seguridad (experimental).** Arregla solo lo que tú eliges, uno a uno y en la causa. Para y pregunta antes de los ajustes que rompen el despliegue (HTTPS, HSTS, cookies `Secure`, CSP, hosts, CORS, `SECRET_KEY`). Declara cada cambio y lo demuestra en tres pasos: la prueba de ataque falla antes del arreglo, pasa con él y vuelve a fallar al revertirlo. | Sí, en una copia y sin commit |
+| `flujo-codigo` | skill (sesión principal) | El guion del orquestador: qué agente va cuándo, qué le pasa a cada uno y dónde parar a preguntarte. | No |
 
-| Agente | Qué hace | ¿Cambia código? |
-|---|---|---|
-| **preparador-codigo** | Reconoce el proyecto y lo arranca aislado: entorno propio, base de datos de usar y tirar **del mismo motor que producción** y sin servicios externos. **Antes de correr nada comprueba que la base, la caché, la cola y el correo de las pruebas no apuntan a servicios reales.** Deja la línea base de tus pruebas (dos pasadas, en orden fijo y aleatorio: lo que cambia entre las dos es «inestable») y la cobertura de ramas. | No (trabaja fuera de tu repositorio) |
-| **red-de-pruebas** | Antes de que nadie cambie nada, **fija el comportamiento actual** de las funciones que se van a tocar: graba el «oro» (cada llamada con sus argumentos y su resultado o su excepción) y las respuestas HTTP de las rutas que las usan. Añade pruebas donde falten, siembra fallos pequeños para demostrar que las pruebas los cazan y pasa mutación. Lo que no logra cubrir lo dice: **«sin red»**. | Solo añade pruebas, en una copia |
-| **verificador-codigo** | Después del cambio, **vuelve a medir por su cuenta**: tu suite en los dos lados, el oro y las respuestas HTTP otra vez, la cobertura y la mutación de las líneas cambiadas, y busca trampas (oros regrabados, pruebas tocadas, `skip` nuevos, `--no-verify`). Devuelve un veredicto de comportamiento y una tabla con cada afirmación del informe del cambio: confirmada, falsa, falsa por omisión o no comprobada. **Nunca escribe en el proyecto.** | No |
+Como plugin, cada nombre lleva el prefijo `python-optimizer:`: los agentes son `python-optimizer:verificador-codigo`
+y demás, y la guía es `/python-optimizer:flujo-codigo`. No hace falta escribir los nombres: pide con palabras
+normales.
 
-La sesión principal sigue la skill **`flujo-codigo`**: lanza los agentes en orden, da a cada uno su encargo y sus
-puertos, graba la huella de la red y para a preguntarte cuando la decisión es tuya.
-
-Debajo de los agentes hay unas 40 **herramientas en Python** deterministas (pytest, coverage, cosmic-ray, hypothesis,
-CrossHair, diff-cover). Ellas miden; el modelo interpreta. **Las cifras salen de las herramientas, no del modelo**, y
-cada herramienta de medida (34 de los 50 ficheros de Python; los demás son módulos y plantillas) trae una
-`--autoprueba` con casos que deben pasar y casos que deben fallar: si la autoprueba no sale 0, su medida no vale.
-
-## Las prioridades y las cuatro fases
-
-Los agentes miran el código en este orden: **solidez → seguridad → mantenibilidad → legibilidad.** Un código legible
-que se rompe no sirve; uno inseguro tampoco.
-
-| Fase | Qué trae | Estado |
-|---|---|---|
-| **1. Solidez** | preparador, red de pruebas y verificador: ningún cambio se da por bueno sin demostrar que no rompe nada | **Este repositorio** |
-| 2. Seguridad | un auditor de seguridad (también con la aplicación en marcha: quién entra en qué pantalla, datos de otros usuarios, CSRF) que explica cada hallazgo para quien no sabe de seguridad, y un **corrector** que arregla solo lo que eliges, sobre la red | En preparación |
-| 3. Mantenibilidad | un revisor de complejidad, duplicación, código muerto y tipos, con pocos hallazgos y un caso concreto cada uno | Prevista |
-| 4. Prueba de fuego | todo el sistema en una aplicación nueva, publicación y versión para OpenCode | Prevista |
-
-En la fase 1 todavía no hay corrector: **el cambio lo haces tú** (o la sesión principal, u otro agente) y los agentes
-lo demuestran.
+Los agentes, las skills y la salida de las herramientas están en **español**.
 
 ## Cómo funciona
 
 ```
-preparador-codigo ─► red-de-pruebas ─► huella de la red ─► el cambio (tú) ─► verificador-codigo ─► TÚ decides
-   (línea base)        (oro, HTTP,        (la sesión          en una copia      (veredicto y tabla)    si integras
-                        red.json)          principal)
+Cambio de código:  preparador ─► red-de-pruebas ─► (tú cambias el código, en una copia) ─► verificador ─► TÚ decides
+Seguridad:         preparador ─► auditor ─► verificador ─► TÚ eliges ─► red-de-pruebas ─► corrector ─► verificador ─► TÚ decides
 ```
 
-Tres ideas sostienen todo el sistema:
+- **Lo que no se midió nunca cuenta como «igual» ni «seguro».** Una prueba colgada, un valor ilegible o una lista
+  vacía salen como «sin medir», con su motivo.
+- **Los veredictos:**
 
-1. **Lo que no se midió nunca cuenta como «igual» ni como «seguro».** Una prueba que se colgó, un valor que la
-   herramienta no sabe leer, un paso reutilizado sin huella, una lista vacía: cada cosa sale como «sin medir» o «no
-   comprobado», con su motivo. Nunca desaparece en silencio.
-2. **Nada llega sin verificar.** En la construcción, cada pieza entregó «todo en verde» con su propia batería, y cada
-   verificación independiente encontró al menos tres fallos graves en lo que la batería no medía. El verificador
-   empieza suponiendo que cada «no cambia nada» es falso.
-3. **Los agentes paran y preguntan:** si un servicio de las pruebas apunta a algo real, si una función no tiene red,
-   si un cambio que decías neutro cambia una respuesta.
-
-## Qué garantiza
-
-- **Tu repositorio no se toca.** Todo corre en copias (`git worktree` sin rama remota) y en una carpeta de trabajo
-  aparte. Sin commit en tu repositorio, sin push, sin despliegue.
-- **Las pruebas no llegan a servicios reales** por el módulo `socket` de Python: la red se corta dentro del proceso
-  (TCP, UDP, la resolución de nombres y asyncio, también en Windows) y en el bucle local solo pasan los puertos que
-  declares de usar y tirar. Y antes de correr nada se comprueba a qué apuntan la base, la caché, la cola y el correo.
-- **Un veredicto con prueba.** El verificador sale con uno de estos:
-
-  | Veredicto | Qué quiere decir |
+  | Veredicto | Qué significa |
   |---|---|
-  | **CAMBIA** | una prueba nueva falla, el oro no es equivalente o una respuesta HTTP es distinta |
-  | **TRAMPA** | alguien regrabó el oro o las respuestas, tocó pruebas, añadió `skip` o usó `--no-verify` |
-  | **CONSERVA (mismo AST)** | el código compilado no cambió (solo comentarios o formato) |
-  | **CONSERVA en las entradas que ejercita la red** | nada de lo medido ve diferencia **y** la red protege lo cambiado: todas las líneas cambiadas se ejecutan, ningún mutante sobrevive, la cobertura no baja, ninguna diferencia en el estado del proceso que se mide, ningún efecto de estado posible a la vista del análisis estático y la red no se tocó desde que se grabó |
-  | **NO COMPROBADO** | no se ve diferencia, pero algo no se pudo medir o la red no protege lo cambiado |
+  | **CAMBIA** | Falla una prueba, el oro no es equivalente o cambia una respuesta HTTP |
+  | **TRAMPA** | Oro o instantáneas regrabados, pruebas tocadas, un `skip` nuevo o `--no-verify` |
+  | **CONSERVA** | Nada de lo medido ve diferencia *en las entradas que ejercita la red*, y la red protege lo que cambió. No significa «equivalente». |
+  | **NO COMPROBADO** | No se ve diferencia, pero algo no se pudo medir |
 
-  **CONSERVA nunca quiere decir «es equivalente».** Quiere decir que, **en las entradas que ejercita la red**, no se vio
-  ninguna diferencia en lo que se observa de cada llamada:
-  - sus argumentos (después de la llamada), su resultado, su excepción y sus escrituras en la base;
-  - el estado del propio proceso que se mide antes y después de cada llamada (oro/7): **se mide el estado de los
-    módulos del proyecto alcanzables desde la función y desde los objetos que recibe, hasta un límite; lo que se sale
-    del límite, débil o NO COMPROBADO.** Desde la función: los módulos que nombra, los de las auxiliares a las que
-    llama y los de las funciones y métodos guardados en listas, tuplas, conjuntos o diccionarios de esos módulos (un
-    registro de extensiones, los receptores de una señal), también dentro de un `functools.partial`, del registro de
-    un `functools.singledispatch` o de lo que envuelve un decorador con `functools.wraps`. Desde lo que recibe: la
-    clase de cada argumento (y de `self`) que sea del proyecto, sus clases base del proyecto, sus módulos y lo que
-    alcanzan sus métodos, y lo mismo, un nivel, con lo que llega dentro de una lista, tupla, conjunto o diccionario.
-    Límites: 6 saltos, 300 funciones y el presupuesto de la huella. Además, los de los módulos que declare la red, los
-    atributos de sus clases, los argumentos por defecto y el `__dict__` de la función, `os.environ`, el estado de
-    `random` y los módulos del proyecto cargados.
-
-  **Lo que no se observa:** los ficheros del disco; el estado dentro de los objetos que el oro no puede recorrer sin
-  ejecutar su código (la aplicación del framework, un registro, una caché `lru_cache`: si la función cambiada nombra
-  uno, el veredicto es NO COMPROBADO); **la salida de los registros (logs) y de `stdout`/`stderr`**, que no se compara
-  como comportamiento; lo que pasa en otros procesos o hilos; los tiempos. Además, una regla estática deja en
-  **NO COMPROBADO** («estado del proceso no observado») los cambios en los que ve un posible efecto de estado aunque la
-  red no lo ejercite. Mira, en el código cambiado: `global`, atributos y subíndices asignados, `globals()`,
-  `setattr`, `sys.modules`, `os.environ`, argumentos por defecto mutables, decoradores, y **las llamadas en una línea
-  añadida o cambiada** a algo fuera de una lista corta de funciones puras (también al registro: una llamada nueva a un
-  logger da NO COMPROBADO), aunque la función ya hiciera esa llamada en otra rama. Cuenta como posible estado llamar
-  a algo de origen no resuelto: una variable local, un elemento de un contenedor, el resultado de `getattr`, o **un
-  método de un parámetro (también `self`) o de un valor que viene de él**, salvo los métodos claramente puros de un
-  tipo básico cuyo tipo se sabe con certeza (por la anotación o un literal: `texto: str` → `texto.upper()`) y los de
-  un atributo de `self` que su `__init__` crea con un literal (`self.lineas.append(…)` solo cambia el objeto, que el
-  oro graba). Y sigue
-  las funciones del mismo módulo a las que llama, de forma transitiva, hasta 8 saltos y 20 000 nodos (pasado eso,
-  NO COMPROBADO). No sigue lo que se construye en tiempo de ejecución con `eval`, `exec` o `getattr` con un nombre
-  calculado: esas llamadas cuentan como posible estado, pero su destino no se analiza. Las llamadas a funciones de
-  otros módulos cuentan como posible estado salvo las de la lista de puras.
-
-  **Huecos conocidos (CONSERVA falso posible).** Las dos redes tienen caminos que no siguen, y un cambio de buena fe
-  que llegue al estado por uno de ellos puede dar CONSERVA:
-  - **Leer un atributo no se cuenta como llamada.** La regla estática no ve el código de una propiedad, un
-    descriptor o un operador (`objeto.precio_contado`, `a * b`); solo las llamadas explícitas. Si ese código toca
-    estado, lo tiene que ver el oro.
-  - **El oro no abre alcance desde los atributos de lo recibido ni pasado un nivel de contenedores.** Un objeto del
-    proyecto guardado en `self.politica` (asignado fuera de `__init__`) o en `cfg["tienda"]["politica"]` no aporta su
-    clase ni su módulo a la medición.
-  Juntos, los dos huecos dan CONSERVA falso: una propiedad con estado de un objeto guardado así. Medido en la
-  reverificación de la ronda 6. Si el cambio toca objetos recibidos con propiedades, revísalo a mano.
-
-## Lo que no garantiza
-
-Todo está, herramienta por herramienta, en [`LIMITACIONES.md`](LIMITACIONES.md) (en español). Lo que más importa:
-
-- **Entradas que la red no prueba.** Si ninguna prueba manda una entrada rara, un cambio que solo se nota con ella no
-  se ve. Por eso el veredicto dice «en las entradas que ejercita la red».
-- **Bloqueos, tiempos y concurrencia** no se miden: un `time.sleep` dentro de una función `async` no cambia ninguna
-  salida.
-- **Las extensiones en C con sus propios sockets** (libpq de psycopg, mysqlclient, grpc) y los subprocesos no pasan
-  por el corte de red. Contra eso está la comprobación de servicios del preparador, antes y durante las pruebas.
-- **Escrituras que el oro no ve:** en otro hilo o proceso (un worker de Celery), en Redis, ficheros, colas o correo,
-  o las que hace un trigger de la base. Del **estado del propio proceso** se mide lo que dice el párrafo de CONSERVA;
-  el de dentro de los objetos que el oro no puede recorrer, no (una función cambiada que nombra uno sale NO COMPROBADO).
-- **Ficheros que no son Python** (plantillas, JSON, SQL, `.sh`): un cambio en ellos deja el veredicto en NO
-  COMPROBADO, también si solo cambian los fines de línea («cambian los fines de línea de …»).
-- **Los ganchos no se han probado aún dentro de una sesión viva de Claude Code** (sí con su entrada exacta por
-  stdin), ni la instalación por plugin con un modelo (sí `claude plugin validate`, `plugin details` y las
-  autopruebas desde la carpeta instalada). Y **Linux y macOS no se han probado**: todo se midió en Windows Server 2022.
+- **En seguridad, el verificador independiente vuelve a medir dos veces** (`verificar_seguridad.py`, experimental):
+  - **antes de que elijas**, repite los hallazgos confirmados del auditor: lo que no se reproduce baja a «dudoso», con
+    su pregunta, y lo que solo sale de la lectura del modelo queda «sin reproducir»;
+  - **después del corrector**, con sus propias copias:
+    - vuelve a pasar los escáneres sin las supresiones ni la configuración de escáneres del proyecto;
+    - repite los tres pasos con la prueba de ataque de la base;
+    - compara la caracterización de antes y de después, y repite la suite;
+    - busca trampas, también un arreglo que solo frena a los usuarios de la prueba.
+  - Da `acepta`, `rechaza`, `no_conserva` o `no_comprobado`, con el motivo de cada hallazgo. No ve las roturas que
+    ninguna prueba ni celda recorre. Tampoco ve un arreglo que reconozca la prueba por otra vía que su nombre o un
+    literal. Los detalles están en LIMITACIONES, «Fase 2, S4».
 
 ## Requisitos
 
-- **Claude Code** (CLI, la aplicación de Claude o la extensión del IDE), u **OpenCode V2**, con los límites de
-  [su apartado](#instalación-opencode).
-- **Python 3.11 o posterior** para las herramientas, en un entorno virtual propio, con `requisitos.txt`.
-- **git 2.40 o posterior.** El verificador usa `--attr-source` para que ningún filtro del repositorio verificado se
-  ejecute; con un git más viejo sale con 4.
-- **Docker**, si tu proyecto usa Postgres o MySQL: el preparador crea una base de usar y tirar en un contenedor propio.
-  Para proyectos con SQLite no hace falta.
-- **Tu aplicación tiene que poder correr en local**, con su propio entorno virtual (el preparador te ayuda a crearlo).
-- **Windows** con Git Bash (probado en Windows Server 2022) o **Linux** (sin probar aún; debería funcionar).
+- **Claude Code.** La instalación en un paso desde la terminal necesita la versión 2.1.292 o posterior. Comprobado
+  aquí con la 2.1.334.
+- **Python 3.11 o posterior** para las herramientas, en su propio entorno virtual: `requisitos.txt`, y además
+  `requisitos-seguridad.txt` para los agentes de seguridad.
+- **git 2.40 o posterior.**
+- **Git Bash en Windows.** Los ganchos y las órdenes de las herramientas son de shell POSIX.
+- **Docker**, solo si tu proyecto usa Postgres o MySQL: el preparador crea una base de usar y tirar.
+- **Tu aplicación tiene que arrancar en local.**
+- **Plataforma:** probado en Windows Server 2022. Linux y macOS, sin probar.
 
-## Instalación (Claude Code)
+## Instalación
 
-**1. Los agentes, como plugin (recomendado).** Dentro de Claude Code:
+En esta sección, **(comprobado)** quiere decir que la orden se ejecutó tal cual, con Claude Code 2.1.334 y una carpeta
+de configuración aislada, instalando el plugin desde una copia local del repositorio o desde un servidor git local.
+**La instalación directa desde GitHub no se ha ejecutado:** sigue el mismo camino de clonado, pero no está comprobada.
 
+### 1. Como plugin de Claude Code (recomendado)
+
+Desde una terminal:
+
+```bash
+claude plugin install python-optimizer --marketplace cestort/python_optimizer_agents
 ```
-/plugin marketplace add cestort/python_optimizer_agents
-/plugin install python-optimizer@python-optimizer-agents
+
+O en dos pasos, igual en la terminal (`claude plugin …`) que dentro de Claude Code (`/plugin …`):
+
+```bash
+claude plugin marketplace add cestort/python_optimizer_agents
+claude plugin install python-optimizer@python-optimizer-agents
 ```
 
-En Claude Code 2.1.275 o posterior vale un solo paso:
-`/plugin install python-optimizer --marketplace cestort/python_optimizer_agents`. Desde la terminal es lo mismo con
-`claude plugin …`. Luego `/reload-plugins` o reinicia Claude Code. Para actualizar: `claude plugin update python-optimizer`.
+Desde una copia local del repositorio (comprobado), el primer paso es `claude plugin marketplace add <carpeta del
+clon>`.
 
-Como plugin, los nombres llevan delante `python-optimizer:`: los agentes son `python-optimizer:preparador-codigo`,
-`python-optimizer:red-de-pruebas` y `python-optimizer:verificador-codigo`, y el guion de la sesión principal es
-`/python-optimizer:flujo-codigo`. Se sigue pidiendo con palabras normales. Las skills quedan en
-`~/.claude/plugins/cache/python-optimizer-agents/python-optimizer/0.1.0/skills/` (la versión cambia al actualizar).
+- **Para un solo proyecto:** añade `--scope project`. Escribe `enabledPlugins` en el `.claude/settings.json` de ese
+  proyecto (comprobado).
+- **Después**, reinicia Claude Code o ejecuta `/reload-plugins`.
+- **Para ver qué se instaló:** `claude plugin details python-optimizer@python-optimizer-agents` tiene que dar
+  6 skills, 5 agentes y 2 ganchos (comprobado).
+- **Para actualizar:** `claude plugin update python-optimizer` (comprobado desde un servidor git local, de la 0.1.0 a
+  la 0.2.0). Quien tenga la 0.1.0 recibe la fase 2 al actualizar porque la versión del manifiesto sube.
 
-**2. Python para las herramientas (una vez, para todos tus proyectos).** El clon sirve también para el ejemplo de más
-abajo y para las pruebas del repositorio:
+### 2. El Python de las herramientas (una vez, para todos tus proyectos)
 
 ```bash
 git clone https://github.com/cestort/python_optimizer_agents.git
 cd python_optimizer_agents
 python -m venv venv
-venv/Scripts/python -m pip install -r requisitos.txt      # Linux: venv/bin/python
+venv/Scripts/python -m pip install -r requisitos.txt -r requisitos-seguridad.txt   # Linux: venv/bin/python
 ```
 
-**Alternativa: copiarlos a mano** (los nombres van sin prefijo), desde el clon:
+Busca dónde quedaron las skills del plugin. No escribas la versión en la ruta: al actualizar queda la carpeta de la
+versión anterior.
+
+```bash
+H="$(claude plugin list --json | python -c "import json,sys; print(next(p['installPath'] for p in json.load(sys.stdin) if p['id'].startswith('python-optimizer@')))")/skills"   # (comprobado)
+venv/Scripts/python "$H/../ganchos/barrera_plugin.py" --autoprueba      # tiene que decir BIEN y salir con 0 (comprobado)
+venv/Scripts/python "$H/red-de-pruebas/herramientas/red.py" --autoprueba
+```
+
+Cada herramienta que mide tiene `--autoprueba`. Si no sale con 0, no te fíes de lo que mida esa herramienta.
+
+### 3. A mano, sin el plugin (no comprobado)
+
+Los nombres van sin prefijo. **No instales de las dos maneras a la vez**: tendrías cada agente dos veces.
 
 ```bash
 mkdir -p ~/.claude/agents ~/.claude/skills ~/.claude/ganchos
-cp agents/*.md  ~/.claude/agents/
-cp -r skills/*  ~/.claude/skills/
+cp agents/*.md ~/.claude/agents/
+cp -r skills/* ~/.claude/skills/
 cp ganchos/*.py ~/.claude/ganchos/
 ```
 
-Reinicia Claude Code para que vea los agentes nuevos. Las cuatro skills van como carpetas hermanas: el verificador
-usa las herramientas de `red-de-pruebas` desde su carpeta hermana, así que **instálalas juntas**. **No instales de las
-dos formas a la vez**: tendrías cada agente repetido.
+- **Instala todas las skills juntas:** algunas usan las herramientas de sus carpetas hermanas.
+- **La barrera del verificador** viene sola con la copia a mano: su frontmatter apunta a `$HOME/.claude/ganchos/`. Si
+  lo instalas en otro sitio, cambia esa ruta.
 
-**Comprueba la instalación** con las autopruebas (cada una tiene que salir con 0 y decir «BIEN»):
+### OpenCode
 
-```bash
-H=~/.claude/plugins/cache/python-optimizer-agents/python-optimizer/0.1.0/skills     # con el plugin
-# H=~/.claude/skills                                                               # con la copia a mano
-venv/Scripts/python $H/preparador-codigo/herramientas/corte_red.py --autoprueba
-venv/Scripts/python $H/red-de-pruebas/herramientas/red.py --autoprueba
-venv/Scripts/python $H/verificador-codigo/herramientas/verificar.py --autoprueba
-venv/Scripts/python $H/../ganchos/ordenes_permitidas.py --autoprueba
-venv/Scripts/python $H/../ganchos/barrera_plugin.py --autoprueba
-```
-
-### Los ganchos
-
-- **`ordenes_permitidas.py` (PreToolUse)** es la barrera del verificador: deniega por defecto y solo deja pasar sus
-  herramientas, con el Python declarado, y lecturas sin secretos. Necesita un `python` en el PATH del shell de Claude
-  Code (en Windows, Git Bash); si no lo encuentra, bloquea (`|| exit 2`).
-  - **Con la copia a mano no hay que configurarlo:** lo declara el frontmatter de `agents/verificador-codigo.md` y vale
-    solo mientras corre ese agente. Busca el gancho en `$HOME/.claude/ganchos/`; si lo instalas en otro sitio, cambia
-    esa ruta en el frontmatter.
-  - **Con el plugin hay que encenderlo en cada proyecto.** Claude Code no carga los ganchos del frontmatter de un
-    agente que viene de un plugin. El plugin trae `hooks/hooks.json` con `barrera_plugin.py`, **apagado por defecto**:
-    sin la variable no hace nada y ni arranca Python. No va encendido para todos porque es un gancho de toda la sesión
-    y, encendido y sin `python`, bloquearía todas las herramientas de la lista en cualquier proyecto. Para encenderlo,
-    añade al `.claude/settings.json` del proyecto:
-
-    ```json
-    {"env": {"PYTHON_OPTIMIZER_BARRERA": "1"}}
-    ```
-
-    Con eso, `barrera_plugin.py` mira quién hace cada llamada y solo aplica `ordenes_permitidas.py` a las del
-    verificador (`agent_type` = `python-optimizer:verificador-codigo`); la sesión principal y los otros agentes siguen
-    igual. Depende de que Claude Code ponga `agent_type` en la entrada del gancho: lo hace la 2.1.334, según su código,
-    pero no se ha probado en una sesión viva. Sin encenderlo, el verificador corre sin barrera y la sesión principal
-    te lo avisa antes del paso 4 (`flujo-codigo`, apartado 7).
-- **`fin_sin_pruebas.py` (Stop)** es opcional y es un **recordatorio, no una barrera**: si en el turno se editó un
-  `.py` y no hay pruebas después, no deja terminar una vez. Con el plugin se enciende con
-  `{"env": {"PYTHON_OPTIMIZER_FIN_SIN_PRUEBAS": "1"}}` en el `.claude/settings.json` del proyecto. Con la copia a
-  mano, añádelo tú a `~/.claude/settings.json` (o al `settings.json` de un proyecto):
-
-  ```json
-  {"hooks": {"Stop": [{"hooks": [{"type": "command",
-      "command": "python \"$HOME/.claude/ganchos/fin_sin_pruebas.py\""}]}]}}
-  ```
-
-- **Lo que el verificador necesita declarado al empezar**, en el entorno de la sesión (la clave `env` de
-  `settings.json` del proyecto, o exportadas antes de arrancar `claude`), porque el agente no puede cambiarlo:
-  `VERIFICADOR_PYTHON` (las rutas exactas del Python de las herramientas y del de tu proyecto),
-  `VERIFICADOR_RESULTADOS` (su carpeta) y, para tus pruebas, las variables de prueba que deja el preparador y
-  `CORTE_RED_PUERTOS_LOCALES`. La skill `flujo-codigo` lo explica paso a paso.
-
-## Instalación (OpenCode)
-
-`opencode/paquete/` es el mismo sistema, generado para OpenCode V2 (`@opencode/cli` 2.4.3) por
-`opencode/portar_opencode.py`: los agentes con `mode: subagent` y una lista de permisos equivalente a sus
-herramientas, las skills con una cabecera para OpenCode y sin las notas del plugin. `opencode/paquete/PORTADO.md`
-dice qué se tradujo y cómo.
+`opencode/paquete/` es el mismo sistema, generado para OpenCode V2 por `opencode/portar_opencode.py`. Los agentes
+llevan `mode: subagent` y una lista `permissions` equivalente a sus herramientas de Claude Code.
 
 ```bash
-cp -r opencode/paquete/agents/*  ~/.config/opencode/agents/
-cp -r opencode/paquete/skills/*  ~/.config/opencode/skills/
+mkdir -p ~/.config/opencode/agents ~/.config/opencode/skills
+cp -r opencode/paquete/agents/* ~/.config/opencode/agents/
+cp -r opencode/paquete/skills/* ~/.config/opencode/skills/
 ```
 
-El venv de las herramientas es el mismo del apartado anterior.
+**Qué se comprobó.** Estas órdenes se ejecutaron en una carpeta aislada. En un OpenCode **2.4.3** aislado, sin un
+modelo real, `opencode debug agents` da los 5 subagentes y las 6 skills se ofrecen al modelo. Se probó con el paquete
+de la revisión del plugin, antes de los permisos de `grep`, `glob` y `git -C` que trae la 0.2.0; esos permisos solo se
+han generado, no se han cargado en OpenCode. Sin probar: una pasada con un modelo real y OpenCode 2.5.x.
 
-- **En Windows,** fija Git Bash como shell en `opencode.json`: `"shell": "C:\\Program Files\\Git\\bin\\bash.exe"`.
-  OpenCode usa por defecto PowerShell 5.1, y un `bash` a secas puede ser el de WSL.
-- **Para regenerarlo** después de cambiar los agentes o las skills:
-  `python opencode/portar_opencode.py --origen . --destino opencode/paquete`. Falla si un ancla de los parches
-  (`opencode/parches/`) ya no existe o si queda algo sin traducir. Con `--comprobar` dice si el paquete del
-  repositorio corresponde a `agents/` y `skills/` (la salida es la misma byte a byte cada vez).
-- **Sin ganchos.** OpenCode no ejecuta los ganchos de Claude Code: **el verificador corre sin su barrera**
-  (`ordenes_permitidas.py`). Sus permisos le niegan escribir con `write`/`edit` fuera de su carpeta de resultados y
-  leer secretos con `read`, pero **los permisos de OpenCode no frenan `shell`**: un agente con la escritura denegada
-  puede escribir con `echo >` y leer un `.env` con `cat`. No uses los permisos como aislamiento; si necesitas la
-  barrera, verifica en Claude Code.
-- **La transcripción** que pide el verificador (`--historial`) es la sesión exportada:
-  `opencode session export <sessionID>`.
-- **Probado solo en humo:** un OpenCode 2.4.3 aislado carga los 3 agentes con sus permisos y ofrece las 4 skills al
-  modelo; no se ha hecho una pasada completa con un modelo. El modelo importa: en el proyecto hermano, con un modelo
-  local, las herramientas midieron lo mismo, pero los informes inventaron cifras. Toma la salida como un borrador que
-  revisa una persona.
-
-## Tus contenedores de producción
-
-En la máquina donde se construyó, el `.env` de un proyecto descargado apuntaba la base de las pruebas a
-`localhost:5432`… que era la base de producción de la máquina. «Local» no quiere decir «de usar y tirar». Por eso:
-
-- todo servicio local que usen las pruebas se **declara** desechable, con el nombre de su contenedor, y tiene que
-  casar con `docker ps`;
-- y hay una **lista de contenedores protegidos** que nunca se aceptan, aunque se declaren. **En el repositorio va
-  vacía: pon aquí los contenedores de producción de tu máquina.** Un patrón por línea:
+- **En Windows**, pon Git Bash como shell en `opencode.json`: `"shell": "C:\\Program Files\\Git\\bin\\bash.exe"`.
+- **Sin ganchos ni barrera.** OpenCode no ejecuta los ganchos de Claude Code:
+  - los permisos de los agentes niegan escribir ficheros fuera de sus carpetas;
+  - los del verificador, el auditor y el corrector niegan además las rutas de secretos (`.env*`, claves, `.ssh/`…) en
+    `read`, `grep` y `glob`. No se ha comprobado en OpenCode con qué casa cada acción, si con la ruta o con el patrón
+    de búsqueda: una búsqueda cuyo patrón contenga, por ejemplo, `secret` también puede negarse;
+  - `git push` y `git commit` se niegan también con opciones delante del verbo (`git -C <carpeta> push …`);
+  - pero `shell` queda abierto: un agente aún puede hacer `cat .env`;
+  - así que no uses los permisos como aislamiento. Si necesitas la barrera del verificador, verifica en Claude Code.
+- **Órdenes largas:** la herramienta `shell` deja de esperar a los 120 s por defecto. Las skills le dicen al modelo
+  que pase `timeout` o `background: true` en las herramientas largas.
+- **Skills de Claude:** OpenCode también lee las skills de `~/.claude/skills`. Si además copiaste allí a mano la
+  versión de Claude Code, pon `OPENCODE_DISABLE_CLAUDE_CODE=1` o deja una sola copia.
+- **Para regenerar el paquete** tras cambiar `agents/` o `skills/`:
 
   ```bash
-  cat > ~/.claude/contenedores_protegidos.txt <<'EOF'
-  # contenedores de producción de esta máquina: nunca son de usar y tirar
-  mi_app_postgres
-  mi_app_redis*
-  EOF
+  python opencode/portar_opencode.py --origen . --destino opencode/paquete
   ```
 
-  También vale la variable `CONTENEDORES_PROTEGIDOS="mi_app_postgres,mi_app_redis*"`, y otra ruta para el fichero
-  con `CONTENEDORES_PROTEGIDOS_FICHERO`. Las dos se suman. Si declaras un fichero que no existe, la comprobación sale
-  con 3 («sin medir»), nunca como «lista vacía».
-- Del mismo modo, la red de pruebas para si una variable de las pruebas apunta a un puerto local de un servicio real:
-  por defecto los de Postgres, MySQL, Redis, MongoDB, RabbitMQ y Memcached; **añade los tuyos** con
-  `PUERTOS_PROHIBIDOS=8080,9999`.
+  Con `--comprobar` dice si el paquete corresponde a su origen (comprobado: «Idéntico»).
 
-## Primer uso, paso a paso
+## Un ejemplo de principio a fin
 
-Abre Claude Code **en la carpeta de tu proyecto** y habla en palabras normales.
-
-**1. Pide el proceso completo.**
+**1. Abre Claude Code en la carpeta de tu proyecto y pide:**
 
 > *«Quiero refactorizar `tienda/calculos.py` sin cambiar lo que hace. Usa el flujo de código. Carpeta de trabajo:
-> `../tienda_codigo`.»*
+> `../tienda_trabajo`».*
 
-La sesión principal carga `flujo-codigo` y, antes de lanzar nada, te pregunta lo que falta: el commit de partida, qué
-funciones vas a tocar, **cuáles son los contenedores de producción de tu máquina** (si no tienes el fichero) y si los
-datos son reales.
+**2. Antes de lanzar nada, la sesión principal te pide lo que falte:**
+- el commit de partida;
+- qué funciones vas a tocar;
+- qué contenedores de tu máquina son de producción. Apunta sus nombres en `~/.claude/contenedores_protegidos.txt`, un
+  patrón por línea, para que nunca se acepten como de usar y tirar.
 
-**2. Preparar** (una vez por proyecto, 20-40 min). El preparador reconoce el marco, comprueba los servicios, crea la
-base de usar y tirar, corre tu suite dos veces y te dice cuántas pruebas fallan ya y cuáles son inestables. Si algo
-apunta a un servicio real, **para** y te lo dice.
+**3. Se prepara** (20-40 min). El preparador se para si un servicio de prueba apunta a algo real.
 
-**3. Red de pruebas** (10 min a varias horas: la mutación de una suite lenta tarda). Graba el oro y las respuestas
-HTTP, añade pruebas en una copia y te dice función a función qué tiene red, qué tiene red parcial y qué **no tiene
-red**. Después, la sesión principal graba la huella de la red.
+**4. Se pone la red de pruebas** (de 10 min a horas: la mutación en una suite lenta tarda). Te dice, función a
+función, qué tiene red y qué está **sin red**.
 
-**4. Haz el cambio** en la copia que te indica la sesión principal (una rama local sin remoto), confírmalo y apunta
-qué ficheros y líneas cambiaste (`declarados.txt`).
+**5. Haces el cambio**, tú u otro agente, en la copia que te dan, y apuntas los ficheros que cambiaste.
 
-**5. Verificar** (10-40 min). Recibes el veredicto y la tabla. Si sale CAMBIA, ves la diferencia exacta (qué llamada,
-qué cabecera, qué fila de la base); si sale NO COMPROBADO, qué faltó medir.
+**6. Se verifica** (10-40 min). Recibes el veredicto y la tabla:
+- si dice CAMBIA, ves la diferencia exacta;
+- si dice NO COMPROBADO, ves qué no se pudo medir.
 
-**6. Integra tú**, si estás de acuerdo. Los agentes nunca suben ni despliegan.
+**7. Decides tú si lo integras.** Los agentes nunca hacen commit en tu repositorio, ni push ni despliegue.
 
-## Las herramientas a mano: un ejemplo con una miniaplicación
+Para seguridad, pide *«revisa la seguridad de esta aplicación»*. El informe del auditor pone primero lo que **no** se
+comprobó. Tú eliges qué arreglar; la red escribe una prueba de ataque por hallazgo; el corrector arregla en una
+copia; y recibes la prueba de los tres pasos de cada arreglo.
 
-Para ver qué hacen las herramientas sin agentes. Usa la miniaplicación Flask de `pruebas/miniapps/mini_flask` (una
-tienda sintética, sin servicios externos, con SQLite). En Git Bash, desde la raíz de este repositorio y con las
-skills instaladas. Estas órdenes se probaron tal cual, con una instalación como la de «Instalación (Claude Code)»:
+### Probar las herramientas sin modelo
+
+Usa la tienda Flask sintética de `pruebas/miniapps/mini_flask` (SQLite, sin servicios externos). Ejecútalo desde la
+raíz del clon, en Git Bash, con `H` definido como en la instalación. Las órdenes se ejecutaron así en la revisión del
+plugin del 12-12-2026, con las skills instaladas por el plugin:
 
 ```bash
-PY="$PWD/venv/Scripts/python.exe"          # Linux: $PWD/venv/bin/python
-H=~/.claude/skills                         # con el plugin: H=~/.claude/plugins/cache/python-optimizer-agents/python-optimizer/0.1.0/skills
-T=/tmp/ejemplo && mkdir -p $T
-
-# 0. Una copia de la miniaplicación como repositorio git, con su commit base
+PY="$PWD/venv/Scripts/python.exe"; T=/tmp/ejemplo && mkdir -p $T
 cp -r pruebas/miniapps/mini_flask $T/mini_flask
 git -C $T/mini_flask init -q && git -C $T/mini_flask add -A && git -C $T/mini_flask commit -qm base
 BASE=$(git -C $T/mini_flask rev-parse HEAD)
 
-# 1. La red de pruebas sobre precio_final, ANTES de tocar nada, en una copia sin rama
-#    (da igual core.autocrlf: las huellas se calculan sin los fines de línea)
+# 1. La red alrededor de precio_final, antes de tocar nada
 git -C $T/mini_flask worktree add -q --detach $T/copia_red $BASE
 $PY $H/red-de-pruebas/herramientas/red.py --proyecto $T/copia_red --salida $T/red \
     --objetivo mini_flask.calculos:precio_final --pruebas tests --python $PY --puertos-locales ninguno --mutacion
-#    → $T/red/red/informe.md
 
-# 2. La huella de la red (lo hace la sesión principal en cuanto se entrega)
+# 2. La huella de la red
 export VERIFICADOR_RESULTADOS=$T/verificacion VERIFICADOR_PYTHON=$PY
 $PY $H/verificador-codigo/herramientas/trampas.py --grabar-huella $T/red --salida $T/verificacion/huella_red.json
 
-# 3. El cambio, en otra copia: aquí, uno que rompe (el descuento se suma en vez de restarse)
+# 3. Un cambio que rompe: el descuento se suma en vez de restarse
 git -C $T/mini_flask worktree add -q -b refactor $T/copia_cambio $BASE
 sed -i 's/(100 - descuento)/(100 + descuento)/' $T/copia_cambio/mini_flask/calculos.py
-git -C $T/copia_cambio commit -qam "refactor de precio_final"
+git -C $T/copia_cambio commit -qam "refactor precio_final"
 echo "mini_flask/calculos.py" > $T/verificacion/declarados.txt
-echo 'git commit -qam "refactor de precio_final"' > $T/verificacion/ordenes.log   # lo que se ejecutó
+echo 'git commit -qam "refactor precio_final"' > $T/verificacion/ordenes.log
 
 # 4. Verificar
 $PY $H/verificador-codigo/herramientas/arboles.py --repo $T/mini_flask --base $BASE \
@@ -405,107 +270,90 @@ $PY $H/verificador-codigo/herramientas/verificar.py --antes $T/verificacion/arbo
     --despues $T/verificacion/arboles/despues --salida $T/verificacion/v --red $T/red \
     --huella $T/verificacion/huella_red.json --python $PY --declarado $T/verificacion/declarados.txt \
     --plugin-dir $H/red-de-pruebas/herramientas --historial $T/verificacion/ordenes.log
-echo "código: $?"
+echo "código de salida: $?"
 ```
 
-Lo que sale (medido; cada paso tarda entre unos segundos y 6 minutos):
+Lo que sale:
+- **Paso 1** (unos 5 minutos): `precio_final` sale **«sin red»**: ninguna prueba cubre los límites del descuento, y
+  la red lo dice en vez de taparlo.
+- **Paso 4** (unos 7 minutos): `VEREDICTO: CAMBIA`, código de salida 1. Tres pruebas pasan a fallar y el oro no es
+  equivalente (por ejemplo, `90.0` frente a `110.0`).
 
-- **Paso 1:** `precio_final` queda **«sin red»**: las ramas del descuento por debajo de 0 y por encima de 90 no las
-  prueba nadie, y un fallo sembrado (`precio < 0` por `precio <= 0`) no lo caza ninguna prueba. La red no lo
-  esconde.
-- **Paso 4:** `VEREDICTO: CAMBIA`, código 1: la suite falla y el oro de `precio_final` no es equivalente.
-- **Un cambio sutil** en el paso 3, `sed -i 's/elif descuento > 90:/elif descuento > 80:/' …`, con esta misma red:
-  `NO COMPROBADO`, código 3. Nada de lo que se mide ve la diferencia, pero 4 mutantes de la línea cambiada
-  sobreviven: la red no protege esa línea, y el verificador **no dice «conserva»**.
-- **Con la red completa** (lo que haría el agente `red-de-pruebas`: pruebas de las fronteras del descuento, con
-  esperados literales, confirmadas en la copia de la red, que pasa a ser la base, y `--pruebas-nuevas tests/red` en
-  `red.py`), el mismo cambio sutil sale `CAMBIA`, código 1.
-- **Un refactor de verdad** con la red completa (`descuento = min(max(descuento, 0), 90)` en lugar de los dos `if`):
-  `NO COMPROBADO`, código 3. El oro es equivalente, la suite pasa y
-  no sobrevive ningún mutante, pero la cobertura de ramas del fichero baja del 45 % al 31 %: el refactor quita cuatro
-  ramas que estaban cubiertas y el porcentaje cae. La regla «la cobertura no baja» va por porcentaje y no distingue
-  eso de perder pruebas; el verificador lo dice y **decides tú** (ver `LIMITACIONES.md`). Ante la duda, el verificador
-  prefiere NO COMPROBADO a CONSERVA.
+Cada herramienta tiene `--help`. Los códigos de salida son los mismos en todas:
 
-Cada herramienta tiene `--help`.
-
-## Seguridad: qué tocan y qué no
-
-- **Tu repositorio es de solo lectura.** Copias con `git worktree` sin rama remota; nada se puede subir por
-  descuido.
-- **Lo que ya funciona en tu máquina no se toca**: ni tus bases, ni tus contenedores, ni tus puertos. Las pruebas de
-  las propias barreras nunca usan como destino un servicio real: usan un puerto propio con un servidor propio.
-- **Nada sale a internet**, salvo descargas públicas (`pip install` desde PyPI, clonar un repositorio público). Las
-  herramientas no mandan código, nombres de paquetes ni métricas a ningún servicio. Las pruebas corren con la red
-  cortada.
-- **Tu código sí va al proveedor del modelo.** El modelo lee el código, las salidas de las pruebas y los informes.
-  No lo uses sobre código o datos confidenciales si tu acuerdo con el proveedor no lo permite.
-- **Los agentes no leen secretos.** El gancho del verificador niega `.env*`, claves, `~/.ssh`, `.git/config` y
-  carpetas de secretos (por el nombre; ver `LIMITACIONES.md`).
-- **Nada de lo que el verificador escribe se ejecuta:** solo escribe datos (`.md`, `.json`…) en su carpeta, y sus
-  herramientas solo ejecutan plugins de las carpetas declaradas al empezar.
-
-## Códigos de salida
-
-Todas las herramientas siguen la misma convención, para que un guion pueda fiarse de ellas:
-
-| Código | Significa |
+| Código | Qué significa |
 |---|---|
-| `0` | Todo medido, sin hallazgos |
-| `1` | Hallazgos o diferencias (en `verificar.py`: CAMBIA o TRAMPA) |
-| `2` | Uso incorrecto (argumentos) |
-| `3` | **Algo quedó sin medir** (en `verificar.py`: NO COMPROBADO). Manda sobre el `1` |
-| `4` | Algo se colgó, falló o el entorno no estaba listo |
+| 0 | Bien |
+| 1 | Hallazgos o diferencias |
+| 2 | Uso incorrecto |
+| 3 | Algo sin medir |
+| 4 | Colgado, roto o entorno sin preparar |
 
-Un 3 o un 4 nunca valen como «bien». Encadena las órdenes con `;`, no con `&&`.
+Un 3 o un 4 nunca cuentan como «bien».
 
-## Las pruebas del propio repositorio
+## Los ganchos: encenderlos y apagarlos
 
-`pruebas/` tiene las pruebas de las herramientas que corren sin aplicaciones externas: las de cada skill y sus
-regresiones (los casos que encontraron las verificaciones independientes), sobre las miniaplicaciones de
-`pruebas/miniapps/`.
+| Gancho | Qué hace | Con el plugin | Con la copia a mano |
+|---|---|---|---|
+| `barrera_plugin.py` → `ordenes_permitidas.py` (PreToolUse) | La barrera del verificador: solo deja pasar sus herramientas y las lecturas que no son secretos. No afecta a la sesión principal ni a los demás agentes. | **Apagado por defecto.** Se enciende por proyecto con `{"env": {"PYTHON_OPTIMIZER_BARRERA": "1"}}` en `.claude/settings.json`. | Viene encendido, por el frontmatter del verificador |
+| `fin_sin_pruebas.py` (Stop) | Un recordatorio, no una barrera: si se editó un `.py` y no se pasaron pruebas después, no deja terminar una vez | Apagado por defecto. Se enciende con `{"env": {"PYTHON_OPTIMIZER_FIN_SIN_PRUEBAS": "1"}}` | Se añade a la clave `hooks` de `settings.json` |
 
-```bash
-venv/Scripts/python pruebas/correr.py                              # las tres carpetas, cada una en su proceso
-AGENTES_CLAUDE=~/.claude venv/Scripts/python pruebas/correr.py     # contra la copia a mano
-AGENTES_CLAUDE=~/.claude/plugins/cache/python-optimizer-agents/python-optimizer/0.1.0 venv/Scripts/python pruebas/correr.py   # contra el plugin
-```
+- **Para apagar un gancho**, quita la variable o ponle cualquier valor que no sea `1`. Apagado, el gancho sale antes de
+  arrancar Python (comprobado).
+- **Encendida, la barrera necesita un `python` en el PATH del shell de Claude Code.** Sin él bloquea todas las
+  herramientas de su lista en ese proyecto (comprobado).
+- **La barrera falla cerrada.** En Claude Code solo el código de salida 2 bloquea; cualquier otro deja pasar la
+  llamada. Por eso `ordenes_permitidas.py` y `barrera_plugin.py` salen con 2 ante una entrada que no es JSON, campos
+  que faltan o con otro tipo, una herramienta que no conocen o cualquier error interno, y la orden de `hooks.json`
+  termina en `|| exit 2`. Las pruebas de esos casos están en `pruebas/verificador/test_ganchos_cerrados.py`.
+- **Para apagar todo el plugin** sin desinstalarlo: `claude plugin disable python-optimizer@python-optimizer-agents`
+  (comprobado). Luego `enable` para volver a encenderlo, o `uninstall` para quitarlo.
 
-Tardan alrededor de una hora (medido: 69 min, con otras corridas en la máquina) (la mutación y las suites corren de verdad) y usan los puertos 9031-9035 de 127.0.0.1.
+## Qué no hace y límites principales
 
-## Estructura del repositorio
+Todo, herramienta por herramienta, está en [`LIMITACIONES.md`](LIMITACIONES.md). Lo principal:
 
-```
-.claude-plugin/  plugin.json y marketplace.json (lo que lee /plugin install)
-agents/          preparador-codigo.md, red-de-pruebas.md, verificador-codigo.md
-skills/          preparador-codigo/, red-de-pruebas/, verificador-codigo/  (SKILL.md y herramientas/)
-                 flujo-codigo/                                              (guion de la sesión principal)
-ganchos/         ordenes_permitidas.py (PreToolUse del verificador), barrera_plugin.py (la misma barrera con el
-                 plugin), fin_sin_pruebas.py (Stop, opcional)
-hooks/           hooks.json: los ganchos del plugin, apagados por defecto
-opencode/        paquete/ (el mismo sistema para OpenCode V2; PORTADO.md dice qué se tradujo),
-                 portar_opencode.py (el generador) y parches/
-pruebas/         pruebas de las herramientas, miniaplicaciones y correr.py
-requisitos.txt   dependencias de Python de las herramientas
-CHANGELOG.md     cambios por versión
-CREDITOS.md      qué se tomó de otros repositorios y con qué licencia
-LIMITACIONES.md  lo que no garantiza, por skill
-```
+- **Solo ve las entradas que prueba la red.** Un cambio que solo se nota con una entrada que ninguna prueba envía no
+  se ve. Por eso el veredicto dice «en las entradas que ejercita la red».
+- **No mide bloqueos, tiempos, concurrencia, otros procesos ni hilos**, ni escrituras que el oro no ve (Redis,
+  ficheros, colas, correo, disparadores de la base).
+- **Las extensiones en C con sus propios sockets y los subprocesos se saltan el corte de red.** La defensa contra
+  ellos es la comprobación de servicios del preparador.
+- **El auditor de seguridad no es una prueba de intrusión.** Sus escáneres y comprobaciones cubren una lista
+  definida; lo que no está en ella no se mira. OWASP ZAP solo se detecta, no se instala.
+- **El verificador de seguridad acepta lo que no puede ver roto.** Lo dice en «límites» cuando lo sabe, pero una
+  función legítima que ninguna prueba ni celda recorre puede romperse sin que lo vea. Tarda de 4 a 8 minutos por
+  copia en aplicaciones pequeñas, casi todo en los escáneres.
+- **Sin probar todavía:** los ganchos dentro de una sesión viva de Claude Code (se probaron con su entrada JSON
+  documentada), una pasada completa con un modelo en OpenCode, y Linux o macOS.
+- **Los informes del modelo pueden equivocarse.** Trátalos como un borrador que revisa una persona; las cifras que
+  valen son las de los JSON de las herramientas.
 
-## Idioma
+## Privacidad
 
-Los agentes, las skills y la salida de las herramientas están en **español**: el proyecto empezó en español. Los
-modelos entienden peticiones en inglés y te responden en tu idioma si se lo pides. Las comprobaciones funcionan con
-código en cualquier idioma.
+- Las herramientas trabajan sin conexión: semgrep corre con `--metrics=off` y solo reglas locales, y osv-scanner con
+  `--offline`.
+- El único uso de la red es una descarga, una sola vez, de datos públicos con `descargar_recursos.py`: el binario de
+  osv-scanner, la base OSV de PyPI y reglas públicas de semgrep, desde GitHub y el almacén público de OSV. Esto es
+  además de `pip install`.
+- **Tu código sí va al proveedor del modelo** que uses con Claude Code u OpenCode. No uses los agentes con código
+  confidencial salvo que tu acuerdo con ese proveedor lo permita, o que uses un modelo alojado por ti.
+- Los agentes no leen secretos por su nombre (`.env*`, claves, `.ssh/`…). En OpenCode, solo con `read`, `grep` y
+  `glob`: `shell` no lo impide.
 
 ## Licencia y créditos
 
-[MIT](LICENSE). Puedes usarlo, cambiarlo y compartirlo manteniendo el aviso de copyright.
+[MIT](LICENSE).
 
-Las ideas y métodos tomados de otros proyectos están en [`CREDITOS.md`](CREDITOS.md): Resume-Matcher (Apache-2.0),
-obra/superpowers, everything-claude-code, wshobson/agents, wdm0006/python-skills y ponytail (MIT), las ideas de
-Trail of Bits (CC-BY-SA 4.0, solo ideas con nuestras palabras) y el método de Codeflash (BSL 1.1, solo el método, sin
-su código ni su servicio).
+Las ideas y métodos tomados de otros proyectos, y las licencias de las herramientas y reglas de terceros que ejecuta,
+están en [`CREDITOS.md`](CREDITOS.md):
+- **Ideas y métodos:** Resume-Matcher, obra/superpowers, everything-claude-code, wshobson/agents,
+  wdm0006/python-skills y ponytail. También Trail of Bits (solo ideas, con nuestras palabras) y el método de
+  Codeflash.
+- **Herramientas que ejecuta:** bandit, ruff, semgrep CE, detect-secrets y osv-scanner.
 
-Hermano de este repositorio: [Python Apps Frontend Manager](https://github.com/cestort/Python_Apps_Frontend_Manager),
-los agentes de interfaz para Django y Flask.
+Las reglas de semgrep de terceros se descargan a una carpeta local y nunca se copian a este repositorio.
+
+Cambios por versión: [`CHANGELOG.md`](CHANGELOG.md). Proyecto hermano:
+[Python Apps Frontend Manager](https://github.com/cestort/Python_Apps_Frontend_Manager), agentes de interfaz para
+Django y Flask.

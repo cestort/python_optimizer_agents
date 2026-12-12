@@ -1,0 +1,154 @@
+# GENERADA por herramientas/generar_reglas.py desde comun_seguridad.py: no la edites a mano.
+rules:
+  - id: html-sin-escapar-con-datos-del-usuario
+    languages: [python]
+    severity: WARNING
+    mode: taint
+    message: >-
+      Texto del usuario se marca como HTML seguro o se devuelve como HTML sin escapar (XSS): alguien puede
+      meter un <script> que corre con la sesión de quien mira la página.
+    metadata:
+      categoria: C23
+      familia: flujo
+      category: security
+      confidence: MEDIUM
+      impact: HIGH
+      likelihood: MEDIUM
+      generada_de: comun_seguridad.SUMIDEROS
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$ATTR
+              - pattern: $OBJ.$REQ.$ATTR
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $ATTR
+              regex: '^(args|form|values|json|data|files|cookies|headers|GET|POST|COOKIES|META|body|query_params|path_params|view_args|query_string|stream|FILES)$'
+      - patterns:
+          - pattern: $REQ.$METODO(...)
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $METODO
+              regex: '^(get_json|get_data|json|form|body)$'
+      - patterns:
+          - pattern-inside: |
+              @$APP.$RUTA(...)
+              def $F(..., $P, ...):
+                  ...
+          - metavariable-regex:
+              metavariable: $RUTA
+              regex: '^(get|post|put|patch|delete|route|api_route|websocket)$'
+          - metavariable-regex:
+              metavariable: $P
+              regex: '^(?!(request|req|peticion|solicitud|self|cls|db|session)$).*'
+          - pattern: $P
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: escape(...)
+          - pattern: html.escape(...)
+          - pattern: markupsafe.escape(...)
+          - pattern: Markup.escape(...)
+          - pattern: markupsafe.Markup.escape(...)
+          - pattern: django.utils.html.escape(...)
+          - pattern: conditional_escape(...)
+          - pattern: format_html(...)
+          - pattern: format_html_join(...)
+          - pattern: strip_tags(...)
+          - pattern: bleach.clean(...)
+          - pattern: nh3.clean(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: mark_safe($X, ...)
+              - pattern: mark_safe(..., path=$X, ...)
+              - pattern: mark_safe(..., url=$X, ...)
+              - pattern: mark_safe(..., filename=$X, ...)
+              - pattern: mark_safe(..., file=$X, ...)
+              - pattern: mark_safe(..., cmd=$X, ...)
+              - pattern: mark_safe(..., args=$X, ...)
+              - pattern: mark_safe(..., source=$X, ...)
+              - pattern: $MODULO.mark_safe($X, ...)
+              - pattern: $MODULO.mark_safe(..., path=$X, ...)
+              - pattern: $MODULO.mark_safe(..., url=$X, ...)
+              - pattern: $MODULO.mark_safe(..., filename=$X, ...)
+              - pattern: $MODULO.mark_safe(..., file=$X, ...)
+              - pattern: $MODULO.mark_safe(..., cmd=$X, ...)
+              - pattern: $MODULO.mark_safe(..., args=$X, ...)
+              - pattern: $MODULO.mark_safe(..., source=$X, ...)
+              - pattern: django.utils.safestring.mark_safe($X, ...)
+              - pattern: django.utils.safestring.mark_safe(..., path=$X, ...)
+              - pattern: django.utils.safestring.mark_safe(..., url=$X, ...)
+              - pattern: django.utils.safestring.mark_safe(..., filename=$X, ...)
+              - pattern: django.utils.safestring.mark_safe(..., file=$X, ...)
+              - pattern: django.utils.safestring.mark_safe(..., cmd=$X, ...)
+              - pattern: django.utils.safestring.mark_safe(..., args=$X, ...)
+              - pattern: django.utils.safestring.mark_safe(..., source=$X, ...)
+              - pattern: Markup($X, ...)
+              - pattern: Markup(..., path=$X, ...)
+              - pattern: Markup(..., url=$X, ...)
+              - pattern: Markup(..., filename=$X, ...)
+              - pattern: Markup(..., file=$X, ...)
+              - pattern: Markup(..., cmd=$X, ...)
+              - pattern: Markup(..., args=$X, ...)
+              - pattern: Markup(..., source=$X, ...)
+              - pattern: $MODULO.Markup($X, ...)
+              - pattern: $MODULO.Markup(..., path=$X, ...)
+              - pattern: $MODULO.Markup(..., url=$X, ...)
+              - pattern: $MODULO.Markup(..., filename=$X, ...)
+              - pattern: $MODULO.Markup(..., file=$X, ...)
+              - pattern: $MODULO.Markup(..., cmd=$X, ...)
+              - pattern: $MODULO.Markup(..., args=$X, ...)
+              - pattern: $MODULO.Markup(..., source=$X, ...)
+              - pattern: markupsafe.Markup($X, ...)
+              - pattern: markupsafe.Markup(..., path=$X, ...)
+              - pattern: markupsafe.Markup(..., url=$X, ...)
+              - pattern: markupsafe.Markup(..., filename=$X, ...)
+              - pattern: markupsafe.Markup(..., file=$X, ...)
+              - pattern: markupsafe.Markup(..., cmd=$X, ...)
+              - pattern: markupsafe.Markup(..., args=$X, ...)
+              - pattern: markupsafe.Markup(..., source=$X, ...)
+              - pattern: HTMLResponse($X, ...)
+              - pattern: HTMLResponse(..., path=$X, ...)
+              - pattern: HTMLResponse(..., url=$X, ...)
+              - pattern: HTMLResponse(..., filename=$X, ...)
+              - pattern: HTMLResponse(..., file=$X, ...)
+              - pattern: HTMLResponse(..., cmd=$X, ...)
+              - pattern: HTMLResponse(..., args=$X, ...)
+              - pattern: HTMLResponse(..., source=$X, ...)
+              - pattern: $MODULO.HTMLResponse($X, ...)
+              - pattern: $MODULO.HTMLResponse(..., path=$X, ...)
+              - pattern: $MODULO.HTMLResponse(..., url=$X, ...)
+              - pattern: $MODULO.HTMLResponse(..., filename=$X, ...)
+              - pattern: $MODULO.HTMLResponse(..., file=$X, ...)
+              - pattern: $MODULO.HTMLResponse(..., cmd=$X, ...)
+              - pattern: $MODULO.HTMLResponse(..., args=$X, ...)
+              - pattern: $MODULO.HTMLResponse(..., source=$X, ...)
+              - pattern: starlette.responses.HTMLResponse($X, ...)
+              - pattern: starlette.responses.HTMLResponse(..., path=$X, ...)
+              - pattern: starlette.responses.HTMLResponse(..., url=$X, ...)
+              - pattern: starlette.responses.HTMLResponse(..., filename=$X, ...)
+              - pattern: starlette.responses.HTMLResponse(..., file=$X, ...)
+              - pattern: starlette.responses.HTMLResponse(..., cmd=$X, ...)
+              - pattern: starlette.responses.HTMLResponse(..., args=$X, ...)
+              - pattern: starlette.responses.HTMLResponse(..., source=$X, ...)
+              - pattern: SafeString($X, ...)
+              - pattern: SafeString(..., path=$X, ...)
+              - pattern: SafeString(..., url=$X, ...)
+              - pattern: SafeString(..., filename=$X, ...)
+              - pattern: SafeString(..., file=$X, ...)
+              - pattern: SafeString(..., cmd=$X, ...)
+              - pattern: SafeString(..., args=$X, ...)
+              - pattern: SafeString(..., source=$X, ...)
+              - pattern: $MODULO.SafeString($X, ...)
+              - pattern: $MODULO.SafeString(..., path=$X, ...)
+              - pattern: $MODULO.SafeString(..., url=$X, ...)
+              - pattern: $MODULO.SafeString(..., filename=$X, ...)
+              - pattern: $MODULO.SafeString(..., file=$X, ...)
+              - pattern: $MODULO.SafeString(..., cmd=$X, ...)
+              - pattern: $MODULO.SafeString(..., args=$X, ...)
+              - pattern: $MODULO.SafeString(..., source=$X, ...)
+          - focus-metavariable: $X

@@ -9,7 +9,7 @@ description: Deja un proyecto Python (Django, Flask o FastAPI) listo y medido pa
 >   (la herramienta `skill` te da su «Base directory»). Las de otras skills están en `la carpeta padre de esta skill/<skill>/…`.
 > - Herramientas de OpenCode: `read`, `write`, `edit`, `glob`, `grep`, `shell`, `skill`, `subagent`. `shell`
 >   es Git Bash si la configuración lo fija (`"shell"` en opencode.jsonc); si no, en Windows es PowerShell 5.1.
-> - `shell` corta a los 2 minutos: en las herramientas largas (`suite.py`, `red.py`, `mutacion.py`,
+> - `shell` deja de esperar a los 2 minutos: en las herramientas largas (`suite.py`, `red.py`, `mutacion.py`,
 >   `verificar.py`) pasa `timeout` en milisegundos o `background: true`.
 > - OpenCode no ejecuta ganchos de Claude Code: la barrera del verificador (`ordenes_permitidas.py`) no está.
 >   Sus formas de órdenes siguen valiendo como norma, pero nada las impone.
@@ -65,7 +65,7 @@ una tercera, FastAPI, el 01-12-2026. Lo propio de interfaz (capturas, temas, zon
     - siguen funcionando un servidor de pruebas en un hilo (`live_server`, uvicorn), `TestClient` y el `socketpair` de
       asyncio. `linea_base.py` y `pruebas_proyecto.py --correr` ponen
     `CORTE_RED_PUERTOS_LOCALES` con ellos. Así, redis-py, httpx o requests hacia el 6379, el 8000 o el 9999 se cortan
-    aunque una fixture cambie la URL. La idea es la de `--red-puertos-locales` de la red de pruebas. `corte_red.py` es el mismo fichero en las tres skills (preparador-codigo, red-de-pruebas y verificador-codigo): no lo cambies en una sola.
+    aunque una fixture cambie la URL. La idea es la de `--red-puertos-locales` de la red de pruebas. `corte_red.py` es el mismo fichero en las cuatro skills (preparador-codigo, red-de-pruebas, verificador-codigo y auditor-seguridad): no lo cambies en una sola.
   - **No cortan:**
     - las extensiones en C con sus propios sockets: libpq (psycopg), mysqlclient, grpc, librdkafka. Tampoco hacia un
       puerto local no declarado. Para esas, solo queda `servicios_pytest.py`, que comprueba en cada prueba;
@@ -387,6 +387,133 @@ Recursos: puerto(s), contenedor y bases, entornos
 - **Si creaste una unión de directorio, quítala primero con `cmd /c rmdir <unión>`**, y solo después borra lo demás.
 - La carpeta de trabajo se borra **solo** si la persona lo pide: lleva los resultados de los otros agentes.
 
+### 12. Seguridad (fase 2): recursos sin conexión y línea base de secretos
+
+Solo si después va a trabajar el auditor de seguridad (`auditor-seguridad`).
+
+- **Herramientas, en el venv de las herramientas** (nunca en el del proyecto): `pip install -r requisitos-seguridad.txt`
+  (bandit, ruff, semgrep CE y detect-secrets, con versiones fijadas). semgrep corre nativo en Windows.
+- **Lo que se baja una vez**, a una carpeta local fuera de cualquier proyecto y fuera del repositorio de los agentes:
+  ```
+  python herramientas/descargar_recursos.py --recursos <carpeta> [--solo osv-scanner,osv-base,semgrep-rules,trailofbits]
+  ```
+  - el binario de osv-scanner de la release fijada, comprobado contra el SHA-256 publicado y el escrito en la
+    herramienta;
+  - la base OSV de PyPI, comprobada contra el MD5 que publica el almacén, con la fecha del aviso más reciente;
+  - las reglas de semgrep de terceros (`semgrep/semgrep-rules` y `trailofbits/semgrep-rules`, solo `python/`) en el
+    commit fijado; las que no compilan con el semgrep instalado se quitan y se anotan;
+  - todo queda en `<carpeta>/recursos.json` con origen, versión o commit, SHA-256, licencia y fecha. Las licencias de
+    las reglas (Semgrep Rules License y AGPL-3.0) no permiten meterlas en el repositorio: se bajan, no se copian.
+  - Después el auditor trabaja sin conexión: si algo falta, sale «fallido» (3); no consulta en línea.
+- **Línea base de secretos de la copia:**
+  ```
+  python herramientas/linea_base_secretos.py --copia <copia> --salida <trabajo>/seguridad/secretos.baseline
+  ```
+  - detect-secrets con `--all-files`, `--no-verify` y `PYTHONUTF8=1`; por pantalla solo fichero, línea y tipo;
+  - la línea base lleva el SHA-1 de cada secreto, como la de detect-secrets: no la pegues en informes;
+  - los ficheros que no son UTF-8 los salta detect-secrets sin avisar: salen en «no_leidos» y dan 3.
+
+### 13. Seguridad (fase 2, S2): inventario de rutas, ficha del proyecto, adaptador y ZAP
+
+Solo si después van a correr las comprobaciones en marcha del auditor (`en_marcha.py`). **Tú redactas; la persona
+confirma.** Sin `"confirmada": true` en la ficha no hay comprobaciones en marcha: salen NO COMPROBADO, nunca se
+inventan.
+
+**El principio del borrador:** nunca convierte lo que hace HOY el código en lo esperado. Si el código es el fallo, el
+fallo pasaría a ser lo esperado y `en_marcha.py` lo daría por bueno. Lo que deja la puerta abierta en silencio no sale
+del borrador: sale como **pregunta**, con lo que hace hoy el código como dato.
+
+1. **Inventario de rutas con su protección declarada**, con el Python del proyecto, sus variables de prueba y desde su
+   directorio de arranque (importa el proyecto dentro del corte de red). **`--salida` va FUERA de la copia**, en tu
+   carpeta de trabajo (`<trabajo>/seguridad/rutas.json`, junto a la ficha y el adaptador); dentro de `--raiz` da
+   código 2 y el mensaje propone dónde:
+   ```
+   <python del proyecto> herramientas/inventario_rutas.py --marco flask --app paquete:create_app [--config …] \
+       --raiz <copia> --salida <trabajo>/seguridad/rutas.json [--entorno entorno_seguridad.sh] [--ruta <carpeta>]
+   (Django: --marco django --ajustes paquete.settings · FastAPI: --marco fastapi --app paquete.main:app o
+    paquete.main:crear_app() si es una fábrica)
+   ```
+   - De cada ruta y método: la ruta en sintaxis de Starlette, la vista, el fichero y la línea, y la protección que se
+     ve: Flask-Login y decoradores de Django, mixins de acceso, `permission_classes` de DRF (o su valor por defecto),
+     `LoginRequiredMiddleware`, el admin, el árbol de `Depends` de FastAPI con las dependencias del router y de
+     `include_router` (FastAPI 0.16x las esconde en `app.routes`: se recorren con `effective_candidates`).
+   - **Si hay algo más que la sesión y no se entiende, el resumen nunca es «login»:** un decorador propio que envuelve
+     `login_required` (se busca dentro del cierre del de la biblioteca), un `user_passes_test` que mira algo más que
+     `is_staff`, `[IsAuthenticated, UnaPropia]` de DRF, una dependencia de FastAPI que envuelve a la de la sesión. Sale
+     «rol» con sus argumentos de texto (`proteccion_argumentos`: `requiere_rol("empleado")`, el nombre de un grupo) o
+     «desconocida», con lo que sugiere su nombre (`proteccion_parece`). Un envoltorio propio que no mira quién llama
+     (valida un formato, cachea) no cuenta; una dependencia que solo abre la sesión de la base, tampoco.
+   - Las funciones `before_request` de Flask se listan, pero no cuentan como protección de la ruta.
+   - **Si al cargarse la aplicación escribe en la copia** (su base SQLite por defecto, un fichero de claves), sale en
+     `escrito_en_proyecto` y da código 3: carga el inventario con `--entorno` apuntando a una carpeta de usar y tirar.
+   - Medido en CTFd (253 rutas y métodos) y en la plantilla de FastAPI (27): 13 s y 9 s.
+2. **Borrador de la ficha y del adaptador:**
+   ```
+   python herramientas/ficha_borrador.py --rutas <trabajo>/seguridad/rutas.json --raiz <copia> \
+       --salida <trabajo>/seguridad [--ajustes paquete.settings | --app paquete.main:app]
+   ```
+   (`--app` y `--ajustes`, por defecto los del inventario; `--salida` dentro de la copia da código 2.) `proyecto.json` sale con `"confirmada": false`, con
+   `notas` (de dónde sale cada valor) y con **`preguntas`** (campo opcional del contrato 8; `en_marcha.py` lo mira):
+   - **`acceso_esperado` solo lleva lo que restringe y se ve claro** (staff o superusuario de la propia biblioteca:
+     `staff_member_required`, `IsAdminUser`, un `user_passes_test` que solo mira `is_staff`), con `origen`.
+   - **Va a pregunta**, con lo de hoy como dato y una propuesta: lo que solo exige sesión («hoy entra cualquier usuario
+     con cuenta; ¿es lo que quieres?»), lo que no exige nada y no se llama como una pública, lo declarado público
+     (`AllowAny`, `login_not_required`), las comprobaciones propias (una pregunta por comprobación, con sus argumentos
+     como propuesta), los recursos que no se sabe de quién son, la producción y los límites.
+   - **Primero, las rutas más flojas que sus hermanas** (prioridad 1): la que solo pide sesión, o nada, entre rutas que
+     piden rol; la que deja pasar a más roles que otra de su grupo. Ahí suele estar el fallo.
+   - **`limites`, `produccion` y los hosts salen SIEMPRE null:** el valor de hoy (`MAX_CONTENT_LENGTH`,
+     `ALLOWED_HOSTS`…) va en la nota y en la pregunta. Copiarlo apagaría la comprobación.
+   - `rutas_publicas`: solo las que no exigen nada y se llaman como las públicas de siempre (GET y POST de la portada,
+     el acceso, el registro, recuperar la clave, salud, estáticos), con `origen: "nombre"`.
+   - **`recursos_con_dueno`**: las rutas con parámetro cuya vista (o lo que llama: un ayudante, una dependencia) carga
+     un modelo con un campo al usuario, directo, a través de otros modelos (anidado) o del que el usuario es miembro
+     (tabla de unión). Cada uno con su `cadena` hasta el usuario. Una vista que carga varios va a pregunta.
+   - **`recursos_sin_dueno`** (campo opcional): los modelos sin dueño que casan con una ruta con parámetro (un reto,
+     una página). Solo rellenan los parámetros de la matriz, sin prueba IDOR.
+   - **El adaptador de partida**: `RAIZ` relativa a la ficha (o `SEGURIDAD_RAIZ`, que ponen las herramientas con
+     `--raiz`); la base del proyecto redirigida a `carpeta` **por la variable que el proyecto lee de verdad** (se
+     buscan en su código las lecturas del entorno: la de la base, la clave secreta, los hosts); si no sabe redirigir la
+     base, `preparar()` se para con «COMPLETAR» antes de importar nada; la fábrica de la aplicación se llama;
+     `crear_usuario` y `crear_recurso` escritos para Django y SQLAlchemy (el modelo de usuario, el campo que compara
+     la vista de acceso, cómo guarda la clave el proyecto y las claves ajenas obligatorias). Lo que no sabe lleva
+     «COMPLETAR». No pisa una ficha ni un adaptador que ya existan.
+   - **En el informe, la lista de preguntas tal cual la imprime** (corta, ordenada, con lo de hoy y la propuesta),
+     para que la persona las conteste una a una.
+3. **Completar el adaptador** (las seis funciones del contrato 8). Lo que hizo falta en las aplicaciones reales:
+   - **ids deterministas** en `crear_recurso` y `crear_usuario` si el proyecto usa `uuid4` (la reproducción repite
+     la ruta ya rellena: tras `reiniciar()`, lo mismo tiene que dar lo mismo);
+   - **vaciar la caché** en `reiniciar()` si las sesiones o la configuración viven en ella (CTFd);
+   - **el motor de pruebas** si producción usa otro (la plantilla de FastAPI: Postgres en producción, SQLite aquí; el
+     id del usuario como texto lo acepta Postgres y no SQLite: el adaptador lo emula y lo dice);
+   - una URL de base de producción que exija la configuración, apuntada a `127.0.0.1:9` (nada escucha) y nunca a un
+     puerto con un servicio real.
+4. **Comprobar el adaptador** (con el Python del proyecto, desde su directorio de arranque):
+   ```
+   <python del proyecto> herramientas/comprobar_adaptador_seguridad.py --seguridad <trabajo>/seguridad --raiz <copia>
+   ```
+   Ejecuta `preparar`, `aplicacion`, `crear_usuario` y `entrar` para cada rol y **demuestra que cada sesión entra de
+   verdad**: pide rutas GET con la sesión y como anónimo y busca una que responda distinto (un `entrar()` que no hace
+   nada dejaría a todos como anónimos y daría limpios falsos; un 500 no cuenta como «distinto»). También: `reiniciar()`
+   reinicia, `crear_recurso()` rellena todas sus rutas y da lo mismo tras reiniciar, el dueño lee su recurso, el
+   acceso de la ficha entra con la clave buena y no con una mala, y **nada aparece ni cambia en la copia fuera de la
+   carpeta temporal** (foto del árbol antes, tras `preparar()` y al terminar): si la aplicación crea su base por
+   defecto en la copia, el adaptador NO cumple (código 1). Si no sale 0, arréglalo antes de pasárselo a la persona.
+5. **La persona contesta las preguntas** una a una, en `respuesta` de cada una: «si» (la propuesta), una lista de
+   roles, «publica», «no_se» (queda sin expectativa: se graba, pero no se juzga) o, para producción y límites, un
+   objeto con los valores de PRODUCCIÓN. Luego `python herramientas/ficha_borrador.py --aplicar
+   <trabajo>/seguridad/proyecto.json` pasa las respuestas a la ficha (un recurso cuyas rutas quedan solo para la
+   administración pasa a sin dueño; una respuesta que no se puede aplicar, como «si» sin propuesta o un rol que no
+   existe, deja la pregunta pendiente y da código 3). Revisa el resto y pone `"confirmada": true`. **`en_marcha.py`
+   no corre si alguna pregunta no tiene una respuesta válida y aplicada** (código 3). **Contestar «si» a todo
+   reproduce el código, y con él sus fallos:** la ficha la tiene que leer una persona. Apunta en el informe cuántas preguntas hubo, cuántas se contestaron con la
+   propuesta y las correcciones a mano: miden lo bueno que es el borrador.
+6. **ZAP** (decisión 1 del §9): `python herramientas/detectar_zap.py [--salida <trabajo>/seguridad/zap.json]`.
+   Lo detecta (ZAP_HOME, PATH, carpetas habituales de Windows, Linux y macOS, versión por el nombre del .jar) y, si
+   no está, dice qué se pierde (inyección en marcha, rastreo de rutas olvidadas) y cómo instalarlo. **Nunca lo
+   instala.** Avísalo al empezar; el auditor lo repite en lo no cubierto. Aunque esté, las herramientas todavía no lo
+   lanzan (ver `LIMITACIONES.md`).
+
 ## Códigos de salida (todas las herramientas)
 
 | Código | Significa |
@@ -397,8 +524,9 @@ Recursos: puerto(s), contenedor y bases, entornos
 | 3 | algo quedó sin medir; manda sobre el 1 |
 | 4 | algo se colgó, falló o el entorno no estaba listo |
 
-Las herramientas nuevas (`comprobar_servicios.py`, `linea_base.py`, `corte_red.py`, `rutas_fastapi.py` y
-`comprobar_adaptador.py`) llevan `--autoprueba`. Son casos que deben pasar y casos que deben fallar, sin proyecto: si
+Las herramientas nuevas (`comprobar_servicios.py`, `linea_base.py`, `corte_red.py`, `rutas_fastapi.py`,
+`comprobar_adaptador.py`, `descargar_recursos.py`, `linea_base_secretos.py` y, desde S2, `inventario_rutas.py`,
+`ficha_borrador.py`, `comprobar_adaptador_seguridad.py` y `detectar_zap.py`) llevan `--autoprueba`. Son casos que deben pasar y casos que deben fallar, sin proyecto: si
 la autoprueba no sale 0, sus cifras no valen.
 
 ## Trampas conocidas

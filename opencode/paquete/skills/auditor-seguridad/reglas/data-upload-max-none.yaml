@@ -1,0 +1,20 @@
+rules:
+  - id: data-upload-max-none
+    languages: [python]
+    severity: WARNING
+    message: >-
+      «$AJUSTE = None» quita el límite que Django pone a lo que acepta en una petición. Alguien sin cuenta puede
+      mandar peticiones enormes y dejar sin memoria al servidor. Deja el valor por defecto o pon un número.
+    metadata:
+      categoria: D8
+      familia: por_defecto
+      category: security
+      confidence: HIGH
+      impact: MEDIUM
+      likelihood: MEDIUM
+      cwe: "CWE-770: Allocation of Resources Without Limits or Throttling"
+    patterns:
+      - pattern: $AJUSTE = None
+      - metavariable-regex:
+          metavariable: $AJUSTE
+          regex: ^DATA_UPLOAD_MAX_(MEMORY_SIZE|NUMBER_FIELDS|NUMBER_FILES)$

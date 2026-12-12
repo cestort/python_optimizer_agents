@@ -1,0 +1,1 @@
+web: uvicorn app.main:app --proxy-headers --forwarded-allow-ips "*"  # salta: proxy-confia-en-cualquiera

@@ -1,0 +1,138 @@
+# GENERADA por herramientas/generar_reglas.py desde comun_seguridad.py: no la edites a mano.
+rules:
+  - id: redireccion-abierta
+    languages: [python]
+    severity: WARNING
+    mode: taint
+    message: >-
+      El destino de una redirección sale de la petición sin comprobar que es de este sitio. Alguien manda un
+      enlace del sitio legítimo que lleva a una página suya. Usa url_has_allowed_host_and_scheme() o acepta
+      solo rutas relativas («/…» pero no «//…»).
+    metadata:
+      categoria: D-M5
+      familia: flujo
+      category: security
+      confidence: MEDIUM
+      impact: HIGH
+      likelihood: MEDIUM
+      generada_de: comun_seguridad.SUMIDEROS
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$ATTR
+              - pattern: $OBJ.$REQ.$ATTR
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $ATTR
+              regex: '^(args|form|values|json|data|files|cookies|headers|GET|POST|COOKIES|META|body|query_params|path_params|view_args|query_string|stream|FILES)$'
+      - patterns:
+          - pattern: $REQ.$METODO(...)
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $METODO
+              regex: '^(get_json|get_data|json|form|body)$'
+      - patterns:
+          - pattern-inside: |
+              @$APP.$RUTA(...)
+              def $F(..., $P, ...):
+                  ...
+          - metavariable-regex:
+              metavariable: $RUTA
+              regex: '^(get|post|put|patch|delete|route|api_route|websocket)$'
+          - metavariable-regex:
+              metavariable: $P
+              regex: '^(?!(request|req|peticion|solicitud|self|cls|db|session)$).*'
+          - pattern: $P
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: url_for(...)
+          - pattern: reverse(...)
+          - pattern: reverse_lazy(...)
+      - patterns:
+          - pattern: $LISTA.get(...)
+          - metavariable-regex:
+              metavariable: $LISTA
+              regex: '^[A-Z][A-Z0-9_]*$'
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: $COMPRUEBA($X, ...)
+              - pattern: $MOD.$COMPRUEBA($X, ...)
+              - pattern: $COMPRUEBA([..., $X, ...])
+              - pattern: $MOD.$COMPRUEBA([..., $X, ...])
+              - pattern: $COMPRUEBA($X, ...).$ATRIBUTO
+              - pattern: $MOD.$COMPRUEBA($X, ...).$ATRIBUTO
+          - metavariable-regex:
+              metavariable: $COMPRUEBA
+              regex: '(?i)^(is_|es_|has_|tiene_|check|comprob|valid|verif|allowed|permit|url_has_allowed|url_is_safe|safe_url|startswith|relative_to|urlparse|urlsplit)'
+          - focus-metavariable: $X
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: $X.startswith(...)
+              - pattern: $X.is_relative_to(...)
+              - pattern: $X.relative_to(...)
+          - focus-metavariable: $X
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: os.path.commonpath([..., $X, ...])
+              - pattern: commonpath([..., $X, ...])
+          - focus-metavariable: $X
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: $X in $LISTA
+              - pattern: $X not in $LISTA
+          - metavariable-regex:
+              metavariable: $X
+              regex: '^[A-Za-z_][A-Za-z0-9_]*$'
+          - focus-metavariable: $X
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: redirect($X, ...)
+              - pattern: redirect(..., url=$X, ...)
+              - pattern: redirect(..., location=$X, ...)
+              - pattern: redirect(..., redirect_to=$X, ...)
+              - pattern: flask.redirect($X, ...)
+              - pattern: flask.redirect(..., url=$X, ...)
+              - pattern: flask.redirect(..., location=$X, ...)
+              - pattern: flask.redirect(..., redirect_to=$X, ...)
+              - pattern: django.shortcuts.redirect($X, ...)
+              - pattern: django.shortcuts.redirect(..., url=$X, ...)
+              - pattern: django.shortcuts.redirect(..., location=$X, ...)
+              - pattern: django.shortcuts.redirect(..., redirect_to=$X, ...)
+              - pattern: HttpResponseRedirect($X, ...)
+              - pattern: HttpResponseRedirect(..., url=$X, ...)
+              - pattern: HttpResponseRedirect(..., location=$X, ...)
+              - pattern: HttpResponseRedirect(..., redirect_to=$X, ...)
+              - pattern: $MODULO.HttpResponseRedirect($X, ...)
+              - pattern: $MODULO.HttpResponseRedirect(..., url=$X, ...)
+              - pattern: $MODULO.HttpResponseRedirect(..., location=$X, ...)
+              - pattern: $MODULO.HttpResponseRedirect(..., redirect_to=$X, ...)
+              - pattern: HttpResponsePermanentRedirect($X, ...)
+              - pattern: HttpResponsePermanentRedirect(..., url=$X, ...)
+              - pattern: HttpResponsePermanentRedirect(..., location=$X, ...)
+              - pattern: HttpResponsePermanentRedirect(..., redirect_to=$X, ...)
+              - pattern: $MODULO.HttpResponsePermanentRedirect($X, ...)
+              - pattern: $MODULO.HttpResponsePermanentRedirect(..., url=$X, ...)
+              - pattern: $MODULO.HttpResponsePermanentRedirect(..., location=$X, ...)
+              - pattern: $MODULO.HttpResponsePermanentRedirect(..., redirect_to=$X, ...)
+              - pattern: RedirectResponse($X, ...)
+              - pattern: RedirectResponse(..., url=$X, ...)
+              - pattern: RedirectResponse(..., location=$X, ...)
+              - pattern: RedirectResponse(..., redirect_to=$X, ...)
+              - pattern: $MODULO.RedirectResponse($X, ...)
+              - pattern: $MODULO.RedirectResponse(..., url=$X, ...)
+              - pattern: $MODULO.RedirectResponse(..., location=$X, ...)
+              - pattern: $MODULO.RedirectResponse(..., redirect_to=$X, ...)
+              - pattern: starlette.responses.RedirectResponse($X, ...)
+              - pattern: starlette.responses.RedirectResponse(..., url=$X, ...)
+              - pattern: starlette.responses.RedirectResponse(..., location=$X, ...)
+              - pattern: starlette.responses.RedirectResponse(..., redirect_to=$X, ...)
+          - focus-metavariable: $X

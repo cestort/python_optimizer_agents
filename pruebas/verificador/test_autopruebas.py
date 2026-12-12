@@ -12,7 +12,7 @@ from conftest import HERR
 
 HERRAMIENTAS = ["corte_red", "equivalencia", "instantaneas_cmp", "suite", "diff_declarado", "trampas", "arboles",
                 "versiones", "cobertura_diff", "mutacion_diff", "prueba_con_red", "verificar", "git_seguro",
-                "estado_proceso"]
+                "estado_proceso", "reproducir"]
 
 
 @pytest.mark.parametrize("nombre", HERRAMIENTAS)

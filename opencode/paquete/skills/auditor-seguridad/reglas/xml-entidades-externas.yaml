@@ -1,0 +1,26 @@
+rules:
+  - id: xml-entidades-externas
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Este analizador de XML carga la DTD, resuelve entidades o puede ir a la red. Alguien que mande un XML puede
+      leer ficheros del servidor («file:///…») o hacer que el servidor pida URLs internas. Usa defusedxml, o
+      XMLParser(resolve_entities=False, no_network=True) sin load_dtd.
+    metadata:
+      categoria: C10
+      familia: inventario
+      category: security
+      confidence: HIGH
+      impact: HIGH
+      likelihood: MEDIUM
+      cwe: "CWE-611: Improper Restriction of XML External Entity Reference"
+    pattern-either:
+      - pattern: $ET.XMLParser(..., resolve_entities=True, ...)
+      - pattern: $ET.XMLParser(..., load_dtd=True, ...)
+      - pattern: $ET.XMLParser(..., no_network=False, ...)
+      - pattern: XMLParser(..., resolve_entities=True, ...)
+      - pattern: XMLParser(..., load_dtd=True, ...)
+      - pattern: XMLParser(..., no_network=False, ...)
+      - pattern: $P.setFeature($S.feature_external_ges, True)
+      - pattern: $P.setFeature($S.feature_external_pes, True)
+      - pattern: $P.setFeature(feature_external_ges, True)

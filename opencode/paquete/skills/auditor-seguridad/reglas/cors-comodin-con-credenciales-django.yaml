@@ -1,0 +1,24 @@
+rules:
+  - id: cors-comodin-con-credenciales-django
+    languages: [python]
+    severity: ERROR
+    message: >-
+      django-cors-headers abierto a cualquier origen y con credenciales (CORS_ALLOW_ALL_ORIGINS y
+      CORS_ALLOW_CREDENTIALS a True en el mismo módulo de ajustes): una página de cualquier sitio puede hacer
+      peticiones con la sesión de quien la visita y leer las respuestas. Usa CORS_ALLOWED_ORIGINS con la lista.
+    metadata:
+      categoria: C19
+      familia: por_defecto
+      category: security
+      confidence: HIGH
+      impact: HIGH
+      likelihood: MEDIUM
+      cwe: "CWE-942: Permissive Cross-domain Policy with Untrusted Domains"
+    patterns:
+      - pattern-either:
+          - pattern: CORS_ALLOW_ALL_ORIGINS = True
+          - pattern: CORS_ORIGIN_ALLOW_ALL = True
+      - pattern-inside: |
+          ...
+          CORS_ALLOW_CREDENTIALS = True
+          ...

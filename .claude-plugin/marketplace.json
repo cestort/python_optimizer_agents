@@ -5,16 +5,16 @@
     "url": "https://github.com/cestort"
   },
   "metadata": {
-    "description": "Python code agents for Flask, Django and FastAPI apps: preparer, test net and independent verifier."
+    "description": "Python code agents for Flask, Django and FastAPI apps: preparer, test net and independent verifier, plus an experimental security auditor and fixer."
   },
   "plugins": [
     {
       "name": "python-optimizer",
       "source": "./",
-      "description": "AI agents that change Python code without breaking what works, with an independent verifier that re-measures every change.",
-      "version": "0.1.0",
+      "description": "AI agents that change Python code without breaking what works, with an independent verifier that re-measures every change, and an experimental security auditor and fixer that work offline.",
+      "version": "0.2.0",
       "category": "development",
-      "tags": ["python", "django", "flask", "fastapi", "testing", "refactoring"]
+      "tags": ["python", "django", "flask", "fastapi", "testing", "refactoring", "security"]
     }
   ]
 }

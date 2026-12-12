@@ -782,7 +782,7 @@ def _autoprueba(carpeta):
          {"DATABASE_URL": "postgresql://u:p@localhost:5432/app"}, [], "postgresql", 1),
         ("parar: Redis en otra máquina", {"DATABASE_URL": "sqlite://", "CACHE_REDIS_URL": "redis://203.0.113.3:6379/0"},
          [], "sqlite", 1),
-        ("parar: SMTP externo", {"DATABASE_URL": "sqlite://", "SMTP_HOST": "smtp.ejemplo.com", "SMTP_PORT": 587},
+        ("parar: SMTP externo", {"DATABASE_URL": "sqlite://", "SMTP_HOST": "smtp.ejemplo.test", "SMTP_PORT": 587},
          [], "sqlite", 1),
         ("parar: SQLite en las pruebas y Postgres en producción (P2)", {"DATABASE_URL": "sqlite://"}, [], "postgresql", 1),
         ("sin medir: motor de producción sin declarar", {"DATABASE_URL": "sqlite://"}, [], None, 3),
@@ -808,7 +808,7 @@ def _autoprueba(carpeta):
                                                "CELERY_BROKER_URL": AmqpDsn("amqp://g:g@198.51.100.5:5672//")},
              [], "sqlite", 1),
             ("parar: AnyUrl a un SMTP externo", {"DATABASE_URL": "sqlite://",
-                                                 "SMTP_URL": AnyUrl("smtp://smtp.ejemplo.com:587")}, [], "sqlite", 1),
+                                                 "SMTP_URL": AnyUrl("smtp://smtp.ejemplo.test:587")}, [], "sqlite", 1),
             ("parar: modelo anidado con RedisDsn", {"DATABASE_URL": "sqlite://", "cache": Cache()}, [], "sqlite", 1),
         ]
     except ImportError:
@@ -890,7 +890,7 @@ def _autoprueba(carpeta):
     # orígenes (N11): lista cerrada de nombres y solo con forma de origen
     for nombre, cfg2, esperado in [
         ("bien: CSRF_TRUSTED_ORIGINS con http://0.0.0.0 (origen)",
-         {"DATABASE_URL": "sqlite://", "CSRF_TRUSTED_ORIGINS": ["http://0.0.0.0", "https://x.ejemplo.com"]}, 0),
+         {"DATABASE_URL": "sqlite://", "CSRF_TRUSTED_ORIGINS": ["http://0.0.0.0", "https://x.ejemplo.test"]}, 0),
         ("bien: BACKEND_CORS_ORIGINS como lista y como texto",
          {"DATABASE_URL": "sqlite://", "BACKEND_CORS_ORIGINS": ["http://127.0.0.1:8000"],
           "CORS_ORIGINS": "http://127.0.0.1:8000,http://127.0.0.1:9999"}, 0),
@@ -912,7 +912,7 @@ def _autoprueba(carpeta):
     ok = r["codigo"] == 1
     fallos += not ok
     print(f"  {'✓' if ok else '✗'} parar: db.invalid en el fichero hosts → 127.0.0.1:5432: código {r['codigo']} (esperado 1)")
-    for texto in ("https://Cl4ve@o1.ingest.sentry.io/1", "https://x.ejemplo.com/?api_key=Cl4ve&a=1",
+    for texto in ("https://Cl4ve@o1.ingest.errores-externos.test/1", "https://x.ejemplo.test/?api_key=Cl4ve&a=1",
                   "redis://u:Cl4ve@h:1/0", "https://h/?token=Cl4ve", "x?dsn=Cl4ve",
                   "redis://u:ab/Cl4ve@198.51.100.9:6379/0", "redis://u:Cl4ve@x@198.51.100.9:6379/0",
                   "https://h/x#token=Cl4ve", "https://h/x#access_token=Cl4ve",

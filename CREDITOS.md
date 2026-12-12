@@ -49,8 +49,9 @@ Sigue la estructura de la skill `flujo-interfaz` del sistema de agentes de inter
 
 ## Estudiados y previstos para las fases siguientes
 
-De estos repositorios, también MIT, la fase 1 no ha tomado nada todavía. Están en el plan de las fases 2 y 3
-(seguridad y mantenibilidad) y se citarán donde se use lo que se tome:
+De estos repositorios, también MIT, la fase 1 no tomó nada para estos fines. Estaban en el plan de las fases 2 y 3
+(seguridad y mantenibilidad). En la 0.2.0, la fase 2 ya usa ideas de wdm0006/python-skills (están citadas en S1 y
+S3); los demás siguen previstos y se citarán donde se use lo que se tome:
 
 | Origen | Licencia | Para qué está previsto |
 |---|---|---|
@@ -86,6 +87,86 @@ se usan los de su venv):
 | httpx | BSD-3-Clause |
 | SQLAlchemy | MIT |
 | pydantic-settings | MIT |
+
+## Fase 2, S1: lo que usa el auditor de seguridad
+
+Ideas tomadas (con nuestras palabras; nada de su texto ni de su código):
+- **Trail of Bits, `trailofbits/skills` (CC-BY-SA 4.0):** las listas de lo que no se midió de su `scans.json`
+  (`failed`, `skipped`, `partial`, `coveredNothing`, `oversized`), que aquí son el contrato 4; `--metrics=off` en
+  órdenes generadas por el guion; el filtro «solo importante» por categoría, confianza e impacto; leer la severidad de
+  SARIF del resultado, luego de la regla y luego del valor por defecto; los valores inseguros por defecto
+  («insecure-defaults»: el secreto con valor de reserva, el control que falla abierto) y empezar el triaje en
+  «refutado».
+- **wdm0006, `python-skills` (MIT):** un escáner que no corrió no es un resultado limpio; las pruebas con contraste
+  seguro.
+
+Herramientas que se ejecutan (se instalan con `requisitos-seguridad.txt` o las descarga `descargar_recursos.py`; no se
+copian al repositorio):
+
+| Herramienta | Licencia |
+|---|---|
+| bandit | Apache-2.0 |
+| ruff | MIT |
+| semgrep CE (motor) | LGPL-2.1 |
+| detect-secrets | Apache-2.0 |
+| osv-scanner (binario de las releases de google/osv-scanner) | Apache-2.0 |
+| flask-cors, Flask-WTF (solo para las autopruebas de `ajustes.py`) | MIT, BSD-3-Clause |
+
+Datos y reglas que se descargan a una carpeta local (nunca al repositorio):
+
+| Qué | Licencia |
+|---|---|
+| Base OSV de PyPI (`osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip`) | la de cada aviso (PyPA y GitHub: CC-BY-4.0) |
+| `semgrep/semgrep-rules`, árbol `python/` | Semgrep Rules License v1.0 (uso interno; no se redistribuye) |
+| `trailofbits/semgrep-rules`, árbol `python/` | AGPL-3.0 (se ejecuta desde la carpeta descargada; no se copia) |
+
+Las reglas propias de `skills/auditor-seguridad/reglas/` son nuestras (MIT, como el resto del repositorio).
+
+Las comprobaciones en marcha (fase 2, S2) son nuestras. Para listar las rutas de FastAPI 0.16x se leen estructuras
+internas de FastAPI (MIT): `_IncludedRouter.effective_candidates()`; no se copia su código. La idea de no dar por
+limpio lo que no se midió («an absent measurement is never a clean verdict») es de Trail of Bits, como en S1.
+
+## Fase 2, S3: la red ampliada y el corrector
+
+Ideas tomadas (con nuestras palabras; nada de su texto ni de su código):
+- **Trail of Bits, `trailofbits/skills` (CC-BY-SA 4.0):**
+  - de `patching-bugs` (prove-patch), los tres brazos: la prueba falla en la base, pasa con el arreglo y vuelve a
+    fallar al revertirlo, y que un hueco nunca se cuenta como aprobado. Aquí se revierten solo los hunks declarados de
+    cada hallazgo (`tres_pasos.py`);
+  - de `post-patch-validation`, que la prueba del ataque demuestre que llegó a la aserción (aquí, la señal de
+    `a.normal` y `a.propiedad`), que un error de importación no pase por la vulnerabilidad, que la prueba vea lo normal
+    además del ataque y que el parche no se edite durante la validación (las huellas de `ataques.json`);
+  - de `vulnerability-triage-brocards`, «que el remedio no sea peor que la enfermedad»: la tabla de usos legítimos
+    que el arreglo tiene que conservar;
+  - de `differential-review`, desconfiar de un cambio que toca la validación y deja las pruebas igual.
+- **obra/superpowers (MIT):** la comprobación rojo-verde-rojo revirtiendo el arreglo, el bucle de arreglos con tope (aquí
+  3 intentos y luego se pregunta), «no te fíes del informe» del que implementa (el orquestador vuelve a medir cada cosa
+  por su cuenta) y que cada afirmación lleve la prueba que la sostiene (las cifras salen de las herramientas).
+- **wdm0006, `python-skills` (MIT):** la prueba centinela que exige ver lo normal y no ver lo peligroso (no pasa en
+  vacío) y probar el camino de producción, no la función suelta.
+
+El código de `caracterizar.py`, `prueba_ataque.py`, `apoyo_ataque.py`, `tres_pasos.py`, `declaracion.py`,
+`vigilante.py` y `comun_corrector.py` es nuestro (MIT).
+
+## Fase 2, S4: el verificador de seguridad
+
+Ideas, con nuestras palabras y nuestro código (MIT):
+- **Trail of Bits** (ideas ya citadas en S1): «unavailable data is never evidence of risk» y «an absent measurement is
+  never a clean verdict»: aquí, un fichero que deja de escanearse nunca es «arreglado» y un «0 hallazgos» sin
+  cobertura es NO COMPROBADO.
+- **obra/superpowers (MIT)** (ya citado en S3): «no te fíes del informe» del que implementa; el verificador repite cada
+  medida por su cuenta y supone falso cada «arreglado».
+- La comparación por huella de los hallazgos (regla, fichero y la línea sin comentarios, o la función que la contiene)
+  sigue la idea de las huellas de SARIF (`partialFingerprints`), sin usar su formato.
+
+Las herramientas que lanza son las del propio paquete (escanear.py con bandit, ruff, semgrep, detect-secrets y
+osv-scanner, ya citados; tres_pasos.py, vigilante.py, declaracion.py, caracterizar.py, reproducir.py y trampas.py). El
+código de `verificar_seguridad.py` y de `autoprueba_verificar_seguridad.py` es nuestro (MIT).
+
+## La infografía
+
+`docs/infografia/` (el HTML, el capturador y los PNG y GIF que enseñan los README) es nuestra (MIT). Se captura en
+local con Chrome sin ventana y ffmpeg, que no se distribuyen.
 
 ## Banco de pruebas
 

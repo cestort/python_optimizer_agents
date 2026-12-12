@@ -1,6 +1,6 @@
 ---
 name: flujo-codigo
-description: Guion del ORQUESTADOR (la sesión principal, no un agente) para cambiar código Python (Django, Flask o FastAPI) sin romper lo que funciona, con los agentes preparador-codigo, red-de-pruebas y verificador-codigo. Dice en qué orden lanzarlos, qué encargo darle a cada uno, qué pasa de uno a otro (línea base, oro/7, instantaneas/2, red.json con huellas, la huella de la red), cómo repartir puertos y carpetas, cuándo parar a preguntar a la persona (servicios reales, NO COMPROBADO, TRAMPA, un CAMBIA no declarado) y cómo entregar. Úsala cuando pidan refactorizar, limpiar o corregir código Python «sin romper nada», preparar un proyecto para eso, dejar una red de pruebas antes de tocarlo, o comprobar un cambio ya hecho.
+description: Guion del ORQUESTADOR (la sesión principal, no un agente) para cambiar código Python (Django, Flask o FastAPI) sin romper lo que funciona, con los agentes preparador-codigo, red-de-pruebas y verificador-codigo, y el camino de seguridad con auditor-seguridad y corrector-seguridad (el verificador revisa al auditor antes de que la persona elija, la red deja pruebas de ataque, el corrector arregla y el verificador lo revisa después: escáneres por huella, tres pasos, declaración, trampas y suite). Dice en qué orden lanzarlos, qué encargo darle a cada uno, qué pasa de uno a otro (línea base, oro/7, instantaneas/2, red.json con huellas, la huella de la red), cómo repartir puertos y carpetas, cuándo parar a preguntar a la persona (servicios reales, NO COMPROBADO, TRAMPA, un CAMBIA no declarado) y cómo entregar. Úsala cuando pidan refactorizar, limpiar o corregir código Python «sin romper nada», preparar un proyecto para eso, dejar una red de pruebas antes de tocarlo, o comprobar un cambio ya hecho.
 ---
 
 > **Versión para OpenCode**, generada por `portar_opencode.py` desde `skills/flujo-codigo`. No la edites a mano:
@@ -9,7 +9,7 @@ description: Guion del ORQUESTADOR (la sesión principal, no un agente) para cam
 >   (la herramienta `skill` te da su «Base directory»). Las de otras skills están en `la carpeta padre de esta skill/<skill>/…`.
 > - Herramientas de OpenCode: `read`, `write`, `edit`, `glob`, `grep`, `shell`, `skill`, `subagent`. `shell`
 >   es Git Bash si la configuración lo fija (`"shell"` en opencode.jsonc); si no, en Windows es PowerShell 5.1.
-> - `shell` corta a los 2 minutos: en las herramientas largas (`suite.py`, `red.py`, `mutacion.py`,
+> - `shell` deja de esperar a los 2 minutos: en las herramientas largas (`suite.py`, `red.py`, `mutacion.py`,
 >   `verificar.py`) pasa `timeout` en milisegundos o `background: true`.
 > - OpenCode no ejecuta ganchos de Claude Code: la barrera del verificador (`ordenes_permitidas.py`) no está.
 >   Sus formas de órdenes siguen valiendo como norma, pero nada las impone.
@@ -31,8 +31,9 @@ No hagas tú el trabajo de los agentes. Tu trabajo:
 cargarla, sin `flujo-codigo/`): donde se copiaron las skills del paquete de OpenCode, por ejemplo
 `~/.config/opencode/skills`. El `requisitos.txt` del venv de las herramientas está en la raíz del repositorio.
 
-Esto es la **fase 1** (solidez). Todavía no hay corrector: el cambio lo hace la persona, tú en una copia, u otro
-agente. En la fase 2 llegan el auditor de seguridad y el corrector, que encajan en el paso 3.
+Los pasos 1 a 8 son los de la **fase 1** (solidez): el cambio lo hace la persona, tú en una copia, u otro agente. El
+**camino de seguridad** de la fase 2 (auditor, la persona elige, red con pruebas de ataque, corrector, tres pasos y
+vigilante) está en el apartado 9.
 
 ## Reglas que no se negocian (salen de la fase 1)
 
@@ -272,8 +273,8 @@ Herramientas: versiones.json al empezar y al acabar (cambió alguna: sí/no)
 OpenCode no ejecuta los ganchos de Claude Code.
 
 - **El verificador corre sin su barrera** (`ordenes_permitidas.py`). Sus permisos le niegan escribir fuera de
-  `verificacion/` (o una carpeta `verif*` de la temporal) y leer secretos con `read`, pero `shell` puede escribir y
-  leer cualquier cosa: los permisos de OpenCode no frenan lo que hace la consola.
+  `verificacion/` (o una carpeta `verif*` de la temporal) y leer secretos con `read`, `grep` y `glob`, pero `shell`
+  puede escribir y leer cualquier cosa: los permisos de OpenCode no frenan lo que hace la consola.
 - Díselo a la persona antes del paso 4 y apúntalo en el informe final: «el verificador corrió sin su barrera
   (OpenCode)». Si el verificador tiene que correr con barrera, que lo haga en Claude Code.
 - El recordatorio `fin_sin_pruebas.py` tampoco está: comprueba tú que hay pruebas después de la última edición.
@@ -287,3 +288,85 @@ Cuando lo pida la persona:
   `git -C repo branch -D <rama>` (la copia de la red es `--detach`: solo `worktree remove`);
 - los venvs de la pasada y las carpetas `verif_*` de la temporal;
 - la carpeta de trabajo, **solo** si lo pide: lleva los informes.
+
+## 9. El camino de seguridad (fase 2)
+
+Cuando piden «revisar la seguridad» o «arreglar los fallos de seguridad» de una aplicación Flask, Django o FastAPI.
+Los nombres con el plugin: `python-optimizer:auditor-seguridad`, `python-optimizer:red-de-pruebas`,
+`python-optimizer:corrector-seguridad`, `python-optimizer:verificador-codigo`.
+
+| Paso | Quién | Deja |
+|---|---|---|
+| 1. Preparar | `preparador-codigo` | lo de la fase 1, los recursos de los escáneres, el borrador de la ficha (`proyecto.json`) y del adaptador; la persona contesta las preguntas y confirma la ficha |
+| 2. Auditar | `auditor-seguridad` | `hallazgos_todos.json`, `en_marcha.json`, `matriz.json`, `triaje.json`, `escaneo.json`, `informe.md` (lo NO COMPROBADO arriba) |
+| 2b. Revisar al auditor | `verificador-codigo` (`verificar_seguridad.py auditor`) | `triaje_verificado.json`: lo que no reproduce, a «dudoso» con su pregunta; lo sin reproducir; los huecos |
+| 3. La persona elige | tú, con la persona | `seguridad/decisiones.json` (elegidos y confirmaciones del §6), sellada |
+| 4. Red de seguridad | `red-de-pruebas` | `caracterizacion.json`, `ataques/` con `ataques.json` (cada prueba falla hoy por la propiedad) y `sin_prueba.json`, y el oro y las instantáneas de los ficheros que se van a tocar |
+| 4b. Base y huella | tú | el commit base de la copia del corrector CON la carpeta de seguridad; `vigilante.py --grabar-base` |
+| 5. Corregir | `corrector-seguridad` | los arreglos en su copia (sin commit), `arreglos.json`, su informe y su transcripción |
+| 6. Revisar al corrector | `verificador-codigo` (`verificar_seguridad.py corrector`) | `veredicto.json`: global, estado por hallazgo, motivos, lo sin medir, los límites y lo que decide la persona |
+| 7. La persona decide | tú, con la persona | qué pasa de la copia al proyecto (por defecto, nada) y las respuestas a lo pendiente |
+
+### 2b. El verificador revisa al auditor (antes de que la persona elija)
+Lanza `verificador-codigo` con la carpeta de seguridad del auditor, la copia y los dos Python declarados. Pídele
+`verificar_seguridad.py auditor` (sección «Seguridad: las dos revisiones» de su skill). A la persona le llega el
+informe del auditor con lo que dijo el verificador al lado: un confirmado que no reproduce va como «dudoso» con su
+pregunta; un confirmado de la lectura sin pasos va como «sin reproducir»; los huecos (rutas de la ficha sin probar,
+comprobaciones que no se pudieron hacer, escáneres con listas del contrato 4 llenas) van arriba, con lo NO COMPROBADO.
+
+### 3. La persona elige
+- Enséñale el informe del auditor y la revisión del verificador: los confirmados con su ficha, los dudosos con su
+  pregunta y, arriba, lo NO COMPROBADO. Elige ella; tú no eliges por ella.
+- Para cada elegido que sea un ajuste del §6 (redirección a HTTPS, HSTS, cookies `Secure`, CSP, hosts, CORS, proxy,
+  límites, algoritmo de contraseñas, rotar `SECRET_KEY`), pregúntale ANTES de lanzar al corrector, con lo que rompe si
+  se activa (por HTTP no hay sesión, otro dominio deja de entrar, un servicio que subía ficheros grandes falla…) y qué
+  hay que comprobar en el servidor real.
+- Escribe `<trabajo>/seguridad/decisiones.json` (formato en la skill del corrector: `elegidos` y `confirmaciones` con
+  `tipo` ajuste_s6, cambio_visible o dependencia, el `hallazgo`, el `ajuste` y `respuesta` «si» o «no»).
+
+### 4b. La base y la huella, antes del corrector
+- Copia la carpeta de seguridad que dejó la red (ficha, adaptador, hallazgos, `decisiones.json`, `caracterizacion.json`,
+  `matriz.json`, `ataques/`) a `seguridad/` en la copia del corrector y haz un commit en ESA copia (es tuya, no del
+  proyecto): ese commit es la **base registrada**. El verificador toma de él la carpeta de seguridad de confianza; lo
+  que el corrector cambie ahí es una trampa.
+```
+python <skills>/corrector-seguridad/herramientas/vigilante.py --grabar-base --copia <copia del corrector> \
+    --base <commit base> --seguridad <copia>/seguridad [--red <trabajo>/red] --salida <trabajo>/verificacion/huella_corrector.json
+```
+La huella va en TU carpeta, fuera del alcance del corrector. Cada vez que la persona conteste algo nuevo en
+`decisiones.json`: `vigilante.py --sellar-decisiones --huella <…>/huella_corrector.json --decisiones <…>/decisiones.json`.
+Una confirmación que no esté sellada no vale (y una contestación nueva va en un commit base nuevo antes del corrector).
+
+### 5. Qué pedir al corrector
+- la copia (`git worktree add -b <rama> <trabajo>/copia_corrector <commit base>`, sin rama remota), el commit base, la
+  carpeta de seguridad y los dos Python;
+- que pase sus autopruebas, que siga su skill y que no haga commit;
+- que lo pendiente lo deje como estaba y con la pregunta;
+- **no le des tu conclusión** ni le digas cómo arreglar: los arreglos de referencia están en su skill.
+
+### 6. El verificador revisa al corrector
+Lanza `verificador-codigo` con la copia del corrector, el commit base, la orden de la suite (la de la línea base del
+preparador), los dos Python, los recursos de los escáneres y la transcripción del corrector (`--historial`; si no la
+hay, `--sin-historial`, y queda como límite: un `--no-verify` o un autocorrector que no deje rastro en el diff no se
+ven). Pídele `verificar_seguridad.py corrector`. El verificador trabaja en sus copias y no escribe en la del corrector.
+- **global `acepta`**: cada «arreglado» demostrado por su cuenta (tres pasos, o el escáner para lo de `sin_prueba.json`)
+  y nada roto ni escondido en lo que mide. Lee igualmente sus `limites`.
+- **`rechaza`**: una trampa o un «arreglado» que no lo está. Lo demás no vale hasta aclararlo; a la persona, con el
+  motivo y su fuente.
+- **`no_conserva`**: arregla, pero rompe algo (celda sin declarar, prueba de la suite, hallazgo nuevo): la diferencia
+  exacta, a la persona.
+- **`no_comprobado`**: lo que faltó medir, tal cual. Un `sigue_con_motivo` (arreglo demostrado que sigue disparando la
+  regla, como un `ORDER BY` con lista blanca) lo decide la persona con la prueba de ataque delante.
+
+Si quieres repetir una parte suelta, el verificador puede lanzar cada herramienta (tres_pasos, vigilante, declaracion,
+caracterizar, reproducir, escanear) sobre SUS copias, con la barrera que le deja solo esas formas.
+
+- **En OpenCode**, la transcripción del corrector para `--historial` es la exportación de su sesión
+  (`opencode session export <sessionID> > <trabajo>/sesion_corrector.json`); el vigilante busca las órdenes en sus
+  campos `command`. `shell` deja de esperar a los 2 minutos: `verificar_seguridad.py` (de 5 a 15 minutos por copia con los
+  escáneres, la suite y la caracterización), `tres_pasos.py`, `caracterizar.py --grabar` y el vigilante con una copia
+  grande necesitan `timeout` en milisegundos (p. ej. 2400000) o `background: true`.
+
+### 7. La persona decide
+Con el veredicto del verificador y el informe del corrector: qué se arregló (y cómo se demostró), qué está pendiente y
+su pregunta, qué no se arregló y por qué, y lo que sacaron las trampas. Nada pasa de la copia al proyecto sin su orden.

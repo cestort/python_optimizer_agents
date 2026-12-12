@@ -1,0 +1,15 @@
+{
+  "_leeme": "Conjuntos de reglas de semgrep de TERCEROS que escanear.py usa además de las propias (reglas/). Lista vacía = ninguno de terceros. Cada uno tiene que estar descargado por descargar_recursos.py del preparador; uno pedido que no esté sale como «fallido» (código 3). Por defecto, los cuatro que se midieron en el banco el 11-12-2026 (ronda 1); semgrep-rules/python-otros y trailofbits/python siguen descargables y se pueden añadir aquí.",
+  "conjuntos_terceros": [
+    "semgrep-rules/python-lang",
+    "semgrep-rules/django",
+    "semgrep-rules/flask",
+    "semgrep-rules/fastapi"
+  ],
+  "_leeme_framework": "Los conjuntos de «conjuntos_por_framework» solo corren si el proyecto usa ese framework (se ve por sus imports). Si no se reconoce ningún framework, corren todos (no se quita lo que no se sabe si aplica). Medido el 12-12-2026: el conjunto django en una aplicación Flask (CTFd) dio 23 hallazgos importantes, todos falsos.",
+  "conjuntos_por_framework": {
+    "semgrep-rules/django": "django",
+    "semgrep-rules/flask": "flask",
+    "semgrep-rules/fastapi": "fastapi"
+  }
+}

@@ -1,0 +1,150 @@
+# GENERADA por herramientas/generar_reglas.py desde comun_seguridad.py: no la edites a mano.
+rules:
+  - id: ssrf-con-url-del-usuario
+    languages: [python]
+    severity: WARNING
+    mode: taint
+    message: >-
+      El servidor hace una petición a una URL que sale del usuario. Alguien puede hacerle pedir servicios
+      internos (metadatos de la nube, la base, el panel de administración). Usa una lista de destinos.
+    metadata:
+      categoria: C9
+      familia: flujo
+      category: security
+      confidence: MEDIUM
+      impact: HIGH
+      likelihood: MEDIUM
+      generada_de: comun_seguridad.SUMIDEROS
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$ATTR
+              - pattern: $OBJ.$REQ.$ATTR
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $ATTR
+              regex: '^(args|form|values|json|data|files|cookies|headers|GET|POST|COOKIES|META|body|query_params|path_params|view_args|query_string|stream|FILES)$'
+      - patterns:
+          - pattern: $REQ.$METODO(...)
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $METODO
+              regex: '^(get_json|get_data|json|form|body)$'
+      - patterns:
+          - pattern-inside: |
+              @$APP.$RUTA(...)
+              def $F(..., $P, ...):
+                  ...
+          - metavariable-regex:
+              metavariable: $RUTA
+              regex: '^(get|post|put|patch|delete|route|api_route|websocket)$'
+          - metavariable-regex:
+              metavariable: $P
+              regex: '^(?!(request|req|peticion|solicitud|self|cls|db|session)$).*'
+          - pattern: $P
+    pattern-sanitizers:
+      - patterns:
+          - pattern: $LISTA.get(...)
+          - metavariable-regex:
+              metavariable: $LISTA
+              regex: '^[A-Z][A-Z0-9_]*$'
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: $COMPRUEBA($X, ...)
+              - pattern: $MOD.$COMPRUEBA($X, ...)
+              - pattern: $COMPRUEBA([..., $X, ...])
+              - pattern: $MOD.$COMPRUEBA([..., $X, ...])
+              - pattern: $COMPRUEBA($X, ...).$ATRIBUTO
+              - pattern: $MOD.$COMPRUEBA($X, ...).$ATRIBUTO
+          - metavariable-regex:
+              metavariable: $COMPRUEBA
+              regex: '(?i)^(is_|es_|has_|tiene_|check|comprob|valid|verif|allowed|permit|url_has_allowed|url_is_safe|safe_url|startswith|relative_to|urlparse|urlsplit)'
+          - focus-metavariable: $X
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: $X.startswith(...)
+              - pattern: $X.is_relative_to(...)
+              - pattern: $X.relative_to(...)
+          - focus-metavariable: $X
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: os.path.commonpath([..., $X, ...])
+              - pattern: commonpath([..., $X, ...])
+          - focus-metavariable: $X
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: $X in $LISTA
+              - pattern: $X not in $LISTA
+          - metavariable-regex:
+              metavariable: $X
+              regex: '^[A-Za-z_][A-Za-z0-9_]*$'
+          - focus-metavariable: $X
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: requests.get($X, ...)
+              - pattern: requests.get(..., url=$X, ...)
+              - pattern: requests.post($X, ...)
+              - pattern: requests.post(..., url=$X, ...)
+              - pattern: requests.put($X, ...)
+              - pattern: requests.put(..., url=$X, ...)
+              - pattern: requests.delete($X, ...)
+              - pattern: requests.delete(..., url=$X, ...)
+              - pattern: requests.head($X, ...)
+              - pattern: requests.head(..., url=$X, ...)
+              - pattern: requests.patch($X, ...)
+              - pattern: requests.patch(..., url=$X, ...)
+              - pattern: requests.request($X, ...)
+              - pattern: requests.request(..., url=$X, ...)
+              - pattern: httpx.get($X, ...)
+              - pattern: httpx.get(..., url=$X, ...)
+              - pattern: httpx.post($X, ...)
+              - pattern: httpx.post(..., url=$X, ...)
+              - pattern: httpx.put($X, ...)
+              - pattern: httpx.put(..., url=$X, ...)
+              - pattern: httpx.delete($X, ...)
+              - pattern: httpx.delete(..., url=$X, ...)
+              - pattern: httpx.request($X, ...)
+              - pattern: httpx.request(..., url=$X, ...)
+              - pattern: httpx.stream($X, ...)
+              - pattern: httpx.stream(..., url=$X, ...)
+              - pattern: urllib.request.urlopen($X, ...)
+              - pattern: urllib.request.urlopen(..., url=$X, ...)
+              - pattern: urlopen($X, ...)
+              - pattern: urlopen(..., url=$X, ...)
+              - pattern: $MODULO.urlopen($X, ...)
+              - pattern: $MODULO.urlopen(..., url=$X, ...)
+              - pattern: urllib.request.Request($X, ...)
+              - pattern: urllib.request.Request(..., url=$X, ...)
+              - pattern: urllib3.request($X, ...)
+              - pattern: urllib3.request(..., url=$X, ...)
+              - pattern: http.client.HTTPConnection($X, ...)
+              - pattern: http.client.HTTPConnection(..., url=$X, ...)
+              - pattern: http.client.HTTPSConnection($X, ...)
+              - pattern: http.client.HTTPSConnection(..., url=$X, ...)
+          - focus-metavariable: $X
+      - patterns:
+          - pattern-either:
+              - pattern: $CLIENTE.get($X, ...)
+              - pattern: $CLIENTE.post($X, ...)
+              - pattern: $CLIENTE.put($X, ...)
+              - pattern: $CLIENTE.delete($X, ...)
+              - pattern: $CLIENTE.patch($X, ...)
+              - pattern: $CLIENTE.head($X, ...)
+              - pattern: $CLIENTE.request($X, ...)
+              - pattern: $CLIENTE.fetch($X, ...)
+              - pattern: $CLIENTE.urlopen($X, ...)
+              - pattern: $CLIENTE.stream($X, ...)
+              - pattern: $CLIENTE.ws_connect($X, ...)
+          - metavariable-regex:
+              metavariable: $CLIENTE
+              regex: '(?i)^(session|sesion|client|cliente|http|s|c|navegador|pool|conexion|conn)$'
+          - focus-metavariable: $X

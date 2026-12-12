@@ -9,12 +9,16 @@ Todo lo que hay antes del primer bloque (este preámbulo) no se aplica.
 <!-- parche: tramo "El agente lleva el gancho `ordenes_permitidas.py`|||Sigue estas formas aunque no esté. Solo pasan:" -->
 En Claude Code el agente lleva el gancho `ordenes_permitidas.py`, que deniega por defecto. **OpenCode no ejecuta
 ganchos:** tus permisos solo te niegan escribir con `write`/`edit` fuera de tu carpeta de resultados y leer secretos
-con `read`; con `shell` nada te frena. Sigue estas formas igual y di en el informe «sin barrera (OpenCode)». Solo valen:
+con `read`, `grep` y `glob`; con `shell` nada te frena. Sigue estas formas igual y di en el informe «sin barrera
+(OpenCode)». Solo valen:
 
 <!-- parche: tramo "  El gancho niega `.env*`|||Si para comprobar algo hace falta un secreto, es" -->
-  Tus permisos de `read` niegan `.env*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_*`, `*secret*`, `credentials*`,
-  `.git/config` y las carpetas `secretos/`, `secrets/`, `.ssh/`, `.gnupg/`, `.aws/`; con `shell` (`cat`, `head`,
-  `diff`) nada lo impide: no los leas. Si para comprobar algo hace falta un secreto, es
+  Tus permisos de `read`, `grep` y `glob` niegan `.env*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_*`, `*secret*`,
+  `credentials*`, `.git/config` y las carpetas `secretos/`, `secrets/`, `.ssh/`, `.gnupg/`, `.aws/`; con `shell`
+  (`cat`, `head`, `diff`) nada lo impide: no los leas. Si para comprobar algo hace falta un secreto, es
+
+<!-- parche: sustituir "el gancho niega una opción que no esté en su lista;" -->
+en OpenCode no hay gancho que niegue las demás opciones: cíñete a su lista;
 
 <!-- parche: quitar-seccion "## El gancho Stop `fin_sin_pruebas.py` es un recordatorio, no una barrera" -->
 ## Sin ganchos en OpenCode

@@ -14,7 +14,9 @@ Está APAGADO por defecto. `hooks/hooks.json` del plugin lo registra así:
     pasa la entrada tal cual a `ordenes_permitidas.py` (al lado de este fichero) y devuelve lo que diga: 0 deja pasar,
     2 bloquea con su motivo;
   - si es de la sesión principal o de otro agente, sale con 0: no estorba el trabajo normal;
-  - entrada vacía, ilegible o un error al lanzar la barrera: 2 (bloquea), como la barrera.
+  - entrada vacía, ilegible, que no es un objeto, un `agent_type` que no es texto, un error al lanzar la barrera o
+    cualquier excepción: 2 (bloquea), como la barrera. Solo el 2 bloquea en Claude Code: el gancho nunca sale con
+    otro código fuera de --autoprueba.
 
 Límite: depende de que Claude Code ponga `agent_type` en la entrada de los ganchos de un subagente (lo hace la 2.1.334,
 según su código). Si una versión no lo pusiera, la barrera no se aplicaría al verificador: la autoprueba no lo puede
@@ -39,15 +41,21 @@ def es_del_verificador(entrada: dict) -> bool:
 
 
 def decidir(crudo: str) -> tuple[int, str]:
-    if not crudo.strip():
+    """(código, motivo). FALLA CERRADO: solo deja pasar sin mirar más una llamada que de forma legible NO es del
+    verificador (sin `agent_type`, o con `agent_type` de otro agente). Lo que no se puede leer, bloquea."""
+    if not isinstance(crudo, str) or not crudo.strip():
         return 2, "barrera_plugin: entrada vacía; bloqueo por seguridad"
     try:
         entrada = json.loads(crudo)
-    except json.JSONDecodeError as e:
-        return 2, f"barrera_plugin: entrada ilegible ({e}); bloqueo por seguridad"
+    except Exception as e:  # noqa: BLE001 — JSONDecodeError, RecursionError, MemoryError…: bloquea
+        return 2, f"barrera_plugin: entrada ilegible ({type(e).__name__}: {str(e)[:200]}); bloqueo por seguridad"
     if not isinstance(entrada, dict):
         return 2, "barrera_plugin: la entrada no es un objeto JSON; bloqueo por seguridad"
+    tipo = entrada.get("agent_type")
+    if tipo is not None and not isinstance(tipo, str):
+        return 2, "barrera_plugin: agent_type que no es texto; bloqueo por seguridad"
     if not es_del_verificador(entrada):
+        # la sesión principal (sin agent_type) y los demás agentes no llevan barrera: es el diseño (README)
         return 0, ""
     try:
         r = subprocess.run([sys.executable, str(AQUI / "ordenes_permitidas.py")], input=crudo, capture_output=True,
@@ -103,5 +111,19 @@ def main() -> int:
     return codigo
 
 
+def principal() -> int:
+    """main() sin salidas abiertas: en Claude Code solo el código 2 bloquea, así que cualquier excepción termina en 2
+    (sin esto, una excepción sin capturar sale con 1 y la llamada pasaría si alguien quitara el «|| exit 2»)."""
+    try:
+        codigo = main()
+    except BaseException as e:  # noqa: BLE001
+        try:
+            print(f"barrera_plugin: error inesperado ({type(e).__name__}); bloqueo por seguridad", file=sys.stderr)
+        except BaseException:  # noqa: BLE001
+            pass
+        return 2
+    return codigo if codigo in (0, 2, 4) else 2
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(principal())

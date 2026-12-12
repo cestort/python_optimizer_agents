@@ -1,0 +1,40 @@
+# GENERADA por herramientas/generar_reglas.py desde comun_seguridad.py: no la edites a mano.
+rules:
+  - id: control-que-falla-abierto
+    languages: [python]
+    severity: ERROR
+    message: >-
+      El control de seguridad «$K» queda APAGADO si la variable no está puesta (valor por defecto «$V»). Un
+      despliegue que olvide la variable no protege nada y nadie lo nota. Mejor que el valor por defecto sea el
+      seguro, o que la aplicación no arranque sin la variable.
+    metadata:
+      categoria: C6
+      familia: por_defecto
+      category: security
+      confidence: MEDIUM
+      impact: HIGH
+      likelihood: MEDIUM
+      cwe: "CWE-636: Not Failing Securely ('Failing Open')"
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: os.getenv("$K", "$V")
+              - pattern: os.environ.get("$K", "$V")
+              - pattern: $CFG.get("$K", "$V")
+          - metavariable-regex:
+              metavariable: $K
+              regex: '(?i)^(?!.*(disable|skip|insecure|no|bypass|desactiv|deshabilit|omit|saltar|sin|ignor)(ar|ir|e|ed|ing|ado|ada|a)?[_-]?(auth|login|csrf|ssl|tls|verify|verif|signature|2fa|mfa|https|check|autentic|autoriz|comprob|verific|firma|seguridad|acceso|permis)).*(auth|login|csrf|ssl|tls|verify|verif|secure|signature|2fa|mfa|https|protect|enforce|require|autentic|autoriz|comprob|exig|requer|proteg|segur|firma|acceso|permis).*$'
+          - metavariable-regex:
+              metavariable: $V
+              regex: (?i)^(false|0|no|off|n|)$
+      - patterns:
+          - pattern-either:
+              - pattern: os.getenv("$K", "$V")
+              - pattern: os.environ.get("$K", "$V")
+              - pattern: $CFG.get("$K", "$V")
+          - metavariable-regex:
+              metavariable: $K
+              regex: '(?i).*(disable|skip|insecure|no|bypass|desactiv|deshabilit|omit|saltar|sin|ignor)(ar|ir|e|ed|ing|ado|ada|a)?[_-]?(auth|login|csrf|ssl|tls|verify|verif|signature|2fa|mfa|https|check|autentic|autoriz|comprob|verific|firma|seguridad|acceso|permis).*'
+          - metavariable-regex:
+              metavariable: $V
+              regex: (?i)^(true|1|yes|on|y)$

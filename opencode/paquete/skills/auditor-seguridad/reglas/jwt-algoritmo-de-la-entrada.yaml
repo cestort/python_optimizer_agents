@@ -1,0 +1,59 @@
+# GENERADA por herramientas/generar_reglas.py desde comun_seguridad.py: no la edites a mano.
+rules:
+  - id: jwt-algoritmo-de-la-entrada
+    languages: [python]
+    severity: ERROR
+    mode: taint
+    message: >-
+      El algoritmo con que se valida el JWT sale del propio token (get_unverified_header) o de la petición:
+      quien hace el token decide cómo se comprueba. Fija algorithms=["HS256"] en el código.
+    metadata:
+      categoria: A4
+      familia: flujo
+      category: security
+      confidence: MEDIUM
+      impact: HIGH
+      likelihood: MEDIUM
+      generada_de: comun_seguridad.SUMIDEROS
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$ATTR
+              - pattern: $OBJ.$REQ.$ATTR
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $ATTR
+              regex: '^(args|form|values|json|data|files|cookies|headers|GET|POST|COOKIES|META|body|query_params|path_params|view_args|query_string|stream|FILES)$'
+      - patterns:
+          - pattern: $REQ.$METODO(...)
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $METODO
+              regex: '^(get_json|get_data|json|form|body)$'
+      - patterns:
+          - pattern-inside: |
+              @$APP.$RUTA(...)
+              def $F(..., $P, ...):
+                  ...
+          - metavariable-regex:
+              metavariable: $RUTA
+              regex: '^(get|post|put|patch|delete|route|api_route|websocket)$'
+          - metavariable-regex:
+              metavariable: $P
+              regex: '^(?!(request|req|peticion|solicitud|self|cls|db|session)$).*'
+          - pattern: $P
+      - pattern: jwt.get_unverified_header(...)
+      - pattern: get_unverified_header(...)
+      - pattern: jws.get_unverified_header(...)
+      - pattern: jose.jwt.get_unverified_header(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: jwt.decode(..., algorithms=$X, ...)
+              - pattern: jose.jwt.decode(..., algorithms=$X, ...)
+              - pattern: decode(..., algorithms=$X, ...)
+          - focus-metavariable: $X

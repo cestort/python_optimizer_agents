@@ -1,0 +1,21 @@
+rules:
+  - id: uvicorn-forwarded-allow-ips-comodin
+    languages: [python]
+    severity: WARNING
+    message: >-
+      forwarded_allow_ips="*" hace que uvicorn crea las cabeceras X-Forwarded-* de CUALQUIERA. Si la aplicación no
+      está siempre detrás de un proxy propio, alguien puede falsear su IP (saltarse límites por IP o registros) o el
+      esquema. Pon la IP del proxy.
+    metadata:
+      categoria: A8
+      familia: inventario
+      category: security
+      confidence: MEDIUM
+      impact: MEDIUM
+      likelihood: MEDIUM
+      cwe: "CWE-348: Use of Less Trusted Source"
+    pattern-either:
+      - pattern: uvicorn.run(..., forwarded_allow_ips="*", ...)
+      - pattern: uvicorn.Config(..., forwarded_allow_ips="*", ...)
+      - pattern: ProxyHeadersMiddleware(..., trusted_hosts="*", ...)
+      - pattern: $APP.add_middleware(ProxyHeadersMiddleware, ..., trusted_hosts="*", ...)

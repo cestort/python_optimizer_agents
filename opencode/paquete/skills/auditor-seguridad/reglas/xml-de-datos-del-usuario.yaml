@@ -1,0 +1,197 @@
+# GENERADA por herramientas/generar_reglas.py desde comun_seguridad.py: no la edites a mano.
+rules:
+  - id: xml-de-datos-del-usuario
+    languages: [python]
+    severity: WARNING
+    mode: taint
+    message: >-
+      Se analiza como XML algo que sale del usuario con un analizador que puede resolver entidades o cargar la
+      DTD (XXE: leer ficheros del servidor, pedir URLs internas, agotar la memoria). Usa defusedxml, o lxml
+      con XMLParser(resolve_entities=False, no_network=True).
+    metadata:
+      categoria: C10
+      familia: flujo
+      category: security
+      confidence: MEDIUM
+      impact: HIGH
+      likelihood: MEDIUM
+      generada_de: comun_seguridad.SUMIDEROS
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$ATTR
+              - pattern: $OBJ.$REQ.$ATTR
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $ATTR
+              regex: '^(args|form|values|json|data|files|cookies|headers|GET|POST|COOKIES|META|body|query_params|path_params|view_args|query_string|stream|FILES)$'
+      - patterns:
+          - pattern: $REQ.$METODO(...)
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $METODO
+              regex: '^(get_json|get_data|json|form|body)$'
+      - patterns:
+          - pattern-inside: |
+              @$APP.$RUTA(...)
+              def $F(..., $P, ...):
+                  ...
+          - metavariable-regex:
+              metavariable: $RUTA
+              regex: '^(get|post|put|patch|delete|route|api_route|websocket)$'
+          - metavariable-regex:
+              metavariable: $P
+              regex: '^(?!(request|req|peticion|solicitud|self|cls|db|session)$).*'
+          - pattern: $P
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: lxml.etree.fromstring($X, ...)
+              - pattern: lxml.etree.fromstring(..., path=$X, ...)
+              - pattern: lxml.etree.fromstring(..., url=$X, ...)
+              - pattern: lxml.etree.fromstring(..., filename=$X, ...)
+              - pattern: lxml.etree.fromstring(..., file=$X, ...)
+              - pattern: lxml.etree.fromstring(..., cmd=$X, ...)
+              - pattern: lxml.etree.fromstring(..., args=$X, ...)
+              - pattern: lxml.etree.fromstring(..., source=$X, ...)
+              - pattern: lxml.etree.XML($X, ...)
+              - pattern: lxml.etree.XML(..., path=$X, ...)
+              - pattern: lxml.etree.XML(..., url=$X, ...)
+              - pattern: lxml.etree.XML(..., filename=$X, ...)
+              - pattern: lxml.etree.XML(..., file=$X, ...)
+              - pattern: lxml.etree.XML(..., cmd=$X, ...)
+              - pattern: lxml.etree.XML(..., args=$X, ...)
+              - pattern: lxml.etree.XML(..., source=$X, ...)
+              - pattern: lxml.etree.parse($X, ...)
+              - pattern: lxml.etree.parse(..., path=$X, ...)
+              - pattern: lxml.etree.parse(..., url=$X, ...)
+              - pattern: lxml.etree.parse(..., filename=$X, ...)
+              - pattern: lxml.etree.parse(..., file=$X, ...)
+              - pattern: lxml.etree.parse(..., cmd=$X, ...)
+              - pattern: lxml.etree.parse(..., args=$X, ...)
+              - pattern: lxml.etree.parse(..., source=$X, ...)
+              - pattern: lxml.etree.iterparse($X, ...)
+              - pattern: lxml.etree.iterparse(..., path=$X, ...)
+              - pattern: lxml.etree.iterparse(..., url=$X, ...)
+              - pattern: lxml.etree.iterparse(..., filename=$X, ...)
+              - pattern: lxml.etree.iterparse(..., file=$X, ...)
+              - pattern: lxml.etree.iterparse(..., cmd=$X, ...)
+              - pattern: lxml.etree.iterparse(..., args=$X, ...)
+              - pattern: lxml.etree.iterparse(..., source=$X, ...)
+              - pattern: lxml.objectify.fromstring($X, ...)
+              - pattern: lxml.objectify.fromstring(..., path=$X, ...)
+              - pattern: lxml.objectify.fromstring(..., url=$X, ...)
+              - pattern: lxml.objectify.fromstring(..., filename=$X, ...)
+              - pattern: lxml.objectify.fromstring(..., file=$X, ...)
+              - pattern: lxml.objectify.fromstring(..., cmd=$X, ...)
+              - pattern: lxml.objectify.fromstring(..., args=$X, ...)
+              - pattern: lxml.objectify.fromstring(..., source=$X, ...)
+              - pattern: lxml.objectify.XML($X, ...)
+              - pattern: lxml.objectify.XML(..., path=$X, ...)
+              - pattern: lxml.objectify.XML(..., url=$X, ...)
+              - pattern: lxml.objectify.XML(..., filename=$X, ...)
+              - pattern: lxml.objectify.XML(..., file=$X, ...)
+              - pattern: lxml.objectify.XML(..., cmd=$X, ...)
+              - pattern: lxml.objectify.XML(..., args=$X, ...)
+              - pattern: lxml.objectify.XML(..., source=$X, ...)
+              - pattern: lxml.objectify.parse($X, ...)
+              - pattern: lxml.objectify.parse(..., path=$X, ...)
+              - pattern: lxml.objectify.parse(..., url=$X, ...)
+              - pattern: lxml.objectify.parse(..., filename=$X, ...)
+              - pattern: lxml.objectify.parse(..., file=$X, ...)
+              - pattern: lxml.objectify.parse(..., cmd=$X, ...)
+              - pattern: lxml.objectify.parse(..., args=$X, ...)
+              - pattern: lxml.objectify.parse(..., source=$X, ...)
+              - pattern: xml.dom.minidom.parseString($X, ...)
+              - pattern: xml.dom.minidom.parseString(..., path=$X, ...)
+              - pattern: xml.dom.minidom.parseString(..., url=$X, ...)
+              - pattern: xml.dom.minidom.parseString(..., filename=$X, ...)
+              - pattern: xml.dom.minidom.parseString(..., file=$X, ...)
+              - pattern: xml.dom.minidom.parseString(..., cmd=$X, ...)
+              - pattern: xml.dom.minidom.parseString(..., args=$X, ...)
+              - pattern: xml.dom.minidom.parseString(..., source=$X, ...)
+              - pattern: xml.dom.minidom.parse($X, ...)
+              - pattern: xml.dom.minidom.parse(..., path=$X, ...)
+              - pattern: xml.dom.minidom.parse(..., url=$X, ...)
+              - pattern: xml.dom.minidom.parse(..., filename=$X, ...)
+              - pattern: xml.dom.minidom.parse(..., file=$X, ...)
+              - pattern: xml.dom.minidom.parse(..., cmd=$X, ...)
+              - pattern: xml.dom.minidom.parse(..., args=$X, ...)
+              - pattern: xml.dom.minidom.parse(..., source=$X, ...)
+              - pattern: xml.dom.pulldom.parseString($X, ...)
+              - pattern: xml.dom.pulldom.parseString(..., path=$X, ...)
+              - pattern: xml.dom.pulldom.parseString(..., url=$X, ...)
+              - pattern: xml.dom.pulldom.parseString(..., filename=$X, ...)
+              - pattern: xml.dom.pulldom.parseString(..., file=$X, ...)
+              - pattern: xml.dom.pulldom.parseString(..., cmd=$X, ...)
+              - pattern: xml.dom.pulldom.parseString(..., args=$X, ...)
+              - pattern: xml.dom.pulldom.parseString(..., source=$X, ...)
+              - pattern: xml.dom.pulldom.parse($X, ...)
+              - pattern: xml.dom.pulldom.parse(..., path=$X, ...)
+              - pattern: xml.dom.pulldom.parse(..., url=$X, ...)
+              - pattern: xml.dom.pulldom.parse(..., filename=$X, ...)
+              - pattern: xml.dom.pulldom.parse(..., file=$X, ...)
+              - pattern: xml.dom.pulldom.parse(..., cmd=$X, ...)
+              - pattern: xml.dom.pulldom.parse(..., args=$X, ...)
+              - pattern: xml.dom.pulldom.parse(..., source=$X, ...)
+              - pattern: xml.sax.parseString($X, ...)
+              - pattern: xml.sax.parseString(..., path=$X, ...)
+              - pattern: xml.sax.parseString(..., url=$X, ...)
+              - pattern: xml.sax.parseString(..., filename=$X, ...)
+              - pattern: xml.sax.parseString(..., file=$X, ...)
+              - pattern: xml.sax.parseString(..., cmd=$X, ...)
+              - pattern: xml.sax.parseString(..., args=$X, ...)
+              - pattern: xml.sax.parseString(..., source=$X, ...)
+              - pattern: xml.sax.parse($X, ...)
+              - pattern: xml.sax.parse(..., path=$X, ...)
+              - pattern: xml.sax.parse(..., url=$X, ...)
+              - pattern: xml.sax.parse(..., filename=$X, ...)
+              - pattern: xml.sax.parse(..., file=$X, ...)
+              - pattern: xml.sax.parse(..., cmd=$X, ...)
+              - pattern: xml.sax.parse(..., args=$X, ...)
+              - pattern: xml.sax.parse(..., source=$X, ...)
+              - pattern: xml.etree.ElementTree.fromstring($X, ...)
+              - pattern: xml.etree.ElementTree.fromstring(..., path=$X, ...)
+              - pattern: xml.etree.ElementTree.fromstring(..., url=$X, ...)
+              - pattern: xml.etree.ElementTree.fromstring(..., filename=$X, ...)
+              - pattern: xml.etree.ElementTree.fromstring(..., file=$X, ...)
+              - pattern: xml.etree.ElementTree.fromstring(..., cmd=$X, ...)
+              - pattern: xml.etree.ElementTree.fromstring(..., args=$X, ...)
+              - pattern: xml.etree.ElementTree.fromstring(..., source=$X, ...)
+              - pattern: xml.etree.ElementTree.XML($X, ...)
+              - pattern: xml.etree.ElementTree.XML(..., path=$X, ...)
+              - pattern: xml.etree.ElementTree.XML(..., url=$X, ...)
+              - pattern: xml.etree.ElementTree.XML(..., filename=$X, ...)
+              - pattern: xml.etree.ElementTree.XML(..., file=$X, ...)
+              - pattern: xml.etree.ElementTree.XML(..., cmd=$X, ...)
+              - pattern: xml.etree.ElementTree.XML(..., args=$X, ...)
+              - pattern: xml.etree.ElementTree.XML(..., source=$X, ...)
+              - pattern: xml.etree.ElementTree.parse($X, ...)
+              - pattern: xml.etree.ElementTree.parse(..., path=$X, ...)
+              - pattern: xml.etree.ElementTree.parse(..., url=$X, ...)
+              - pattern: xml.etree.ElementTree.parse(..., filename=$X, ...)
+              - pattern: xml.etree.ElementTree.parse(..., file=$X, ...)
+              - pattern: xml.etree.ElementTree.parse(..., cmd=$X, ...)
+              - pattern: xml.etree.ElementTree.parse(..., args=$X, ...)
+              - pattern: xml.etree.ElementTree.parse(..., source=$X, ...)
+              - pattern: xml.etree.cElementTree.fromstring($X, ...)
+              - pattern: xml.etree.cElementTree.fromstring(..., path=$X, ...)
+              - pattern: xml.etree.cElementTree.fromstring(..., url=$X, ...)
+              - pattern: xml.etree.cElementTree.fromstring(..., filename=$X, ...)
+              - pattern: xml.etree.cElementTree.fromstring(..., file=$X, ...)
+              - pattern: xml.etree.cElementTree.fromstring(..., cmd=$X, ...)
+              - pattern: xml.etree.cElementTree.fromstring(..., args=$X, ...)
+              - pattern: xml.etree.cElementTree.fromstring(..., source=$X, ...)
+              - pattern: xmltodict.parse($X, ...)
+              - pattern: xmltodict.parse(..., path=$X, ...)
+              - pattern: xmltodict.parse(..., url=$X, ...)
+              - pattern: xmltodict.parse(..., filename=$X, ...)
+              - pattern: xmltodict.parse(..., file=$X, ...)
+              - pattern: xmltodict.parse(..., cmd=$X, ...)
+              - pattern: xmltodict.parse(..., args=$X, ...)
+              - pattern: xmltodict.parse(..., source=$X, ...)
+          - focus-metavariable: $X

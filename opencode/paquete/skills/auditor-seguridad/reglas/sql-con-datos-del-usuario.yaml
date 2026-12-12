@@ -1,0 +1,104 @@
+# GENERADA por herramientas/generar_reglas.py desde comun_seguridad.py: no la edites a mano.
+rules:
+  - id: sql-con-datos-del-usuario
+    languages: [python]
+    severity: ERROR
+    mode: taint
+    message: >-
+      La sentencia SQL se construye con datos del usuario. Alguien puede leer, cambiar o borrar datos de la
+      base. Pasa los valores como parámetros (execute(sql, (valor,))).
+    metadata:
+      categoria: C1
+      familia: flujo
+      category: security
+      confidence: MEDIUM
+      impact: HIGH
+      likelihood: MEDIUM
+      generada_de: comun_seguridad.SUMIDEROS
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$ATTR
+              - pattern: $OBJ.$REQ.$ATTR
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $ATTR
+              regex: '^(args|form|values|json|data|files|cookies|headers|GET|POST|COOKIES|META|body|query_params|path_params|view_args|query_string|stream|FILES)$'
+      - patterns:
+          - pattern: $REQ.$METODO(...)
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $METODO
+              regex: '^(get_json|get_data|json|form|body)$'
+      - patterns:
+          - pattern-inside: |
+              @$APP.$RUTA(...)
+              def $F(..., $P, ...):
+                  ...
+          - metavariable-regex:
+              metavariable: $RUTA
+              regex: '^(get|post|put|patch|delete|route|api_route|websocket)$'
+          - metavariable-regex:
+              metavariable: $P
+              regex: '^(?!(request|req|peticion|solicitud|self|cls|db|session)$).*'
+          - pattern: $P
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: int(...)
+          - pattern: float(...)
+          - pattern: uuid.UUID(...)
+          - pattern: bool(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: text($X, ...)
+              - pattern: text(..., path=$X, ...)
+              - pattern: text(..., url=$X, ...)
+              - pattern: text(..., filename=$X, ...)
+              - pattern: text(..., file=$X, ...)
+              - pattern: text(..., cmd=$X, ...)
+              - pattern: text(..., args=$X, ...)
+              - pattern: text(..., source=$X, ...)
+              - pattern: sqlalchemy.text($X, ...)
+              - pattern: sqlalchemy.text(..., path=$X, ...)
+              - pattern: sqlalchemy.text(..., url=$X, ...)
+              - pattern: sqlalchemy.text(..., filename=$X, ...)
+              - pattern: sqlalchemy.text(..., file=$X, ...)
+              - pattern: sqlalchemy.text(..., cmd=$X, ...)
+              - pattern: sqlalchemy.text(..., args=$X, ...)
+              - pattern: sqlalchemy.text(..., source=$X, ...)
+              - pattern: RawSQL($X, ...)
+              - pattern: RawSQL(..., path=$X, ...)
+              - pattern: RawSQL(..., url=$X, ...)
+              - pattern: RawSQL(..., filename=$X, ...)
+              - pattern: RawSQL(..., file=$X, ...)
+              - pattern: RawSQL(..., cmd=$X, ...)
+              - pattern: RawSQL(..., args=$X, ...)
+              - pattern: RawSQL(..., source=$X, ...)
+              - pattern: $MODULO.RawSQL($X, ...)
+              - pattern: $MODULO.RawSQL(..., path=$X, ...)
+              - pattern: $MODULO.RawSQL(..., url=$X, ...)
+              - pattern: $MODULO.RawSQL(..., filename=$X, ...)
+              - pattern: $MODULO.RawSQL(..., file=$X, ...)
+              - pattern: $MODULO.RawSQL(..., cmd=$X, ...)
+              - pattern: $MODULO.RawSQL(..., args=$X, ...)
+              - pattern: $MODULO.RawSQL(..., source=$X, ...)
+              - pattern: django.db.models.expressions.RawSQL($X, ...)
+              - pattern: django.db.models.expressions.RawSQL(..., path=$X, ...)
+              - pattern: django.db.models.expressions.RawSQL(..., url=$X, ...)
+              - pattern: django.db.models.expressions.RawSQL(..., filename=$X, ...)
+              - pattern: django.db.models.expressions.RawSQL(..., file=$X, ...)
+              - pattern: django.db.models.expressions.RawSQL(..., cmd=$X, ...)
+              - pattern: django.db.models.expressions.RawSQL(..., args=$X, ...)
+              - pattern: django.db.models.expressions.RawSQL(..., source=$X, ...)
+              - pattern: $RECEPTOR.execute($X, ...)
+              - pattern: $RECEPTOR.executemany($X, ...)
+              - pattern: $RECEPTOR.executescript($X, ...)
+              - pattern: $RECEPTOR.raw($X, ...)
+              - pattern: $RECEPTOR.extra($X, ...)
+              - pattern: $RECEPTOR.exec_driver_sql($X, ...)
+          - focus-metavariable: $X

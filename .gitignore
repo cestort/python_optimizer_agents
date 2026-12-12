@@ -7,3 +7,4 @@ venv/
 .hypothesis/
 .coverage
 *.sqlite3
+docs/infografia/salida/

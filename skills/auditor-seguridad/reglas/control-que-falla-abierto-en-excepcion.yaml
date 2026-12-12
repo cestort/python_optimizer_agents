@@ -1,0 +1,61 @@
+# GENERADA por herramientas/generar_reglas.py desde comun_seguridad.py: no la edites a mano.
+rules:
+  - id: control-que-falla-abierto-en-excepcion
+    languages: [python]
+    severity: ERROR
+    message: >-
+      «$FN» decide si algo se permite, y si salta una excepción deja pasar (devuelve True). Alguien que provoque un
+      error en la comprobación consigue el acceso. En el except, niega: devuelve False, aborta con 401/403 o deja
+      que el error suba.
+    metadata:
+      categoria: C6
+      familia: por_defecto
+      category: security
+      confidence: MEDIUM
+      impact: HIGH
+      likelihood: MEDIUM
+      cwe: "CWE-636: Not Failing Securely ('Failing Open')"
+    patterns:
+      - pattern-inside: |
+          def $FN(...):
+              ...
+      - metavariable-regex:
+          metavariable: $FN
+          regex: '(?i)(auth|login|permi|verif|comprob|check|valid|autoriz|autentic|acceso|access|allow|require|requiere|exig|puede|tiene_|^es_|^is_|^has_|^can_|token|firma|signature|csrf|admin|rol)'
+      - pattern-either:
+          - pattern: |
+              try:
+                  ...
+              except Exception:
+                  ...
+                  return True
+          - pattern: |
+              try:
+                  ...
+              except Exception as $E:
+                  ...
+                  return True
+          - pattern: |
+              try:
+                  ...
+              except BaseException:
+                  ...
+                  return True
+          - pattern: |
+              try:
+                  ...
+              except:
+                  ...
+                  return True
+          - pattern: |
+              try:
+                  ...
+              except:
+                  pass
+              return True
+          - pattern: |
+              try:
+                  ...
+              except Exception:
+                  pass
+              return True

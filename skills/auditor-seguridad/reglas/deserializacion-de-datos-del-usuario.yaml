@@ -1,0 +1,154 @@
+# GENERADA por herramientas/generar_reglas.py desde comun_seguridad.py: no la edites a mano.
+rules:
+  - id: deserializacion-de-datos-del-usuario
+    languages: [python]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Se deserializa con pickle, marshal o yaml sin SafeLoader algo que sale del usuario: puede ejecutar
+      código en el servidor. Usa JSON o yaml.safe_load.
+    metadata:
+      categoria: C3
+      familia: flujo
+      category: security
+      confidence: MEDIUM
+      impact: HIGH
+      likelihood: MEDIUM
+      generada_de: comun_seguridad.SUMIDEROS
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$ATTR
+              - pattern: $OBJ.$REQ.$ATTR
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $ATTR
+              regex: '^(args|form|values|json|data|files|cookies|headers|GET|POST|COOKIES|META|body|query_params|path_params|view_args|query_string|stream|FILES)$'
+      - patterns:
+          - pattern: $REQ.$METODO(...)
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $METODO
+              regex: '^(get_json|get_data|json|form|body)$'
+      - patterns:
+          - pattern-inside: |
+              @$APP.$RUTA(...)
+              def $F(..., $P, ...):
+                  ...
+          - metavariable-regex:
+              metavariable: $RUTA
+              regex: '^(get|post|put|patch|delete|route|api_route|websocket)$'
+          - metavariable-regex:
+              metavariable: $P
+              regex: '^(?!(request|req|peticion|solicitud|self|cls|db|session)$).*'
+          - pattern: $P
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: pickle.loads($X, ...)
+              - pattern: pickle.loads(..., path=$X, ...)
+              - pattern: pickle.loads(..., url=$X, ...)
+              - pattern: pickle.loads(..., filename=$X, ...)
+              - pattern: pickle.loads(..., file=$X, ...)
+              - pattern: pickle.loads(..., cmd=$X, ...)
+              - pattern: pickle.loads(..., args=$X, ...)
+              - pattern: pickle.loads(..., source=$X, ...)
+              - pattern: pickle.load($X, ...)
+              - pattern: pickle.load(..., path=$X, ...)
+              - pattern: pickle.load(..., url=$X, ...)
+              - pattern: pickle.load(..., filename=$X, ...)
+              - pattern: pickle.load(..., file=$X, ...)
+              - pattern: pickle.load(..., cmd=$X, ...)
+              - pattern: pickle.load(..., args=$X, ...)
+              - pattern: pickle.load(..., source=$X, ...)
+              - pattern: pickle.Unpickler($X, ...)
+              - pattern: pickle.Unpickler(..., path=$X, ...)
+              - pattern: pickle.Unpickler(..., url=$X, ...)
+              - pattern: pickle.Unpickler(..., filename=$X, ...)
+              - pattern: pickle.Unpickler(..., file=$X, ...)
+              - pattern: pickle.Unpickler(..., cmd=$X, ...)
+              - pattern: pickle.Unpickler(..., args=$X, ...)
+              - pattern: pickle.Unpickler(..., source=$X, ...)
+              - pattern: cPickle.loads($X, ...)
+              - pattern: cPickle.loads(..., path=$X, ...)
+              - pattern: cPickle.loads(..., url=$X, ...)
+              - pattern: cPickle.loads(..., filename=$X, ...)
+              - pattern: cPickle.loads(..., file=$X, ...)
+              - pattern: cPickle.loads(..., cmd=$X, ...)
+              - pattern: cPickle.loads(..., args=$X, ...)
+              - pattern: cPickle.loads(..., source=$X, ...)
+              - pattern: marshal.loads($X, ...)
+              - pattern: marshal.loads(..., path=$X, ...)
+              - pattern: marshal.loads(..., url=$X, ...)
+              - pattern: marshal.loads(..., filename=$X, ...)
+              - pattern: marshal.loads(..., file=$X, ...)
+              - pattern: marshal.loads(..., cmd=$X, ...)
+              - pattern: marshal.loads(..., args=$X, ...)
+              - pattern: marshal.loads(..., source=$X, ...)
+              - pattern: marshal.load($X, ...)
+              - pattern: marshal.load(..., path=$X, ...)
+              - pattern: marshal.load(..., url=$X, ...)
+              - pattern: marshal.load(..., filename=$X, ...)
+              - pattern: marshal.load(..., file=$X, ...)
+              - pattern: marshal.load(..., cmd=$X, ...)
+              - pattern: marshal.load(..., args=$X, ...)
+              - pattern: marshal.load(..., source=$X, ...)
+              - pattern: yaml.unsafe_load($X, ...)
+              - pattern: yaml.unsafe_load(..., path=$X, ...)
+              - pattern: yaml.unsafe_load(..., url=$X, ...)
+              - pattern: yaml.unsafe_load(..., filename=$X, ...)
+              - pattern: yaml.unsafe_load(..., file=$X, ...)
+              - pattern: yaml.unsafe_load(..., cmd=$X, ...)
+              - pattern: yaml.unsafe_load(..., args=$X, ...)
+              - pattern: yaml.unsafe_load(..., source=$X, ...)
+              - pattern: yaml.load_all($X, ...)
+              - pattern: yaml.load_all(..., path=$X, ...)
+              - pattern: yaml.load_all(..., url=$X, ...)
+              - pattern: yaml.load_all(..., filename=$X, ...)
+              - pattern: yaml.load_all(..., file=$X, ...)
+              - pattern: yaml.load_all(..., cmd=$X, ...)
+              - pattern: yaml.load_all(..., args=$X, ...)
+              - pattern: yaml.load_all(..., source=$X, ...)
+              - pattern: yaml.full_load($X, ...)
+              - pattern: yaml.full_load(..., path=$X, ...)
+              - pattern: yaml.full_load(..., url=$X, ...)
+              - pattern: yaml.full_load(..., filename=$X, ...)
+              - pattern: yaml.full_load(..., file=$X, ...)
+              - pattern: yaml.full_load(..., cmd=$X, ...)
+              - pattern: yaml.full_load(..., args=$X, ...)
+              - pattern: yaml.full_load(..., source=$X, ...)
+              - pattern: jsonpickle.decode($X, ...)
+              - pattern: jsonpickle.decode(..., path=$X, ...)
+              - pattern: jsonpickle.decode(..., url=$X, ...)
+              - pattern: jsonpickle.decode(..., filename=$X, ...)
+              - pattern: jsonpickle.decode(..., file=$X, ...)
+              - pattern: jsonpickle.decode(..., cmd=$X, ...)
+              - pattern: jsonpickle.decode(..., args=$X, ...)
+              - pattern: jsonpickle.decode(..., source=$X, ...)
+              - pattern: dill.loads($X, ...)
+              - pattern: dill.loads(..., path=$X, ...)
+              - pattern: dill.loads(..., url=$X, ...)
+              - pattern: dill.loads(..., filename=$X, ...)
+              - pattern: dill.loads(..., file=$X, ...)
+              - pattern: dill.loads(..., cmd=$X, ...)
+              - pattern: dill.loads(..., args=$X, ...)
+              - pattern: dill.loads(..., source=$X, ...)
+              - pattern: shelve.open($X, ...)
+              - pattern: shelve.open(..., path=$X, ...)
+              - pattern: shelve.open(..., url=$X, ...)
+              - pattern: shelve.open(..., filename=$X, ...)
+              - pattern: shelve.open(..., file=$X, ...)
+              - pattern: shelve.open(..., cmd=$X, ...)
+              - pattern: shelve.open(..., args=$X, ...)
+              - pattern: shelve.open(..., source=$X, ...)
+          - focus-metavariable: $X
+      - patterns:
+          - pattern: yaml.load($X, ...)
+          - pattern-not: yaml.load(..., Loader=$MOD.SafeLoader, ...)
+          - pattern-not: yaml.load(..., Loader=SafeLoader, ...)
+          - pattern-not: yaml.load(..., Loader=$MOD.CSafeLoader, ...)
+          - focus-metavariable: $X

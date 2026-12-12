@@ -15,6 +15,7 @@ C = Path(os.environ.get("AGENTES_CLAUDE") or AQUI.parents[2])
 HERR_NUEVO = C / "skills" / "verificador-codigo" / "herramientas"
 HERR_RED = C / "skills" / "red-de-pruebas" / "herramientas"
 HERR_PREPARADOR = C / "skills" / "preparador-codigo" / "herramientas"
+HERR_AUDITOR = C / "skills" / "auditor-seguridad" / "herramientas"
 
 
 def vias(herr: Path, plugin: str) -> dict:
@@ -39,10 +40,12 @@ def test_red_cortada_de_la_red_de_pruebas_corta_igual():
     assert v == ESPERADO, v
 
 
-def test_es_el_mismo_modulo_en_las_tres_skills():
-    """Cada skill se instala como una carpeta aparte, así que el corte va copiado en las tres. Cae si se separan."""
-    copias = {d.parent.name: (d / "corte_red.py").read_bytes() for d in (HERR_NUEVO, HERR_RED, HERR_PREPARADOR)}
-    assert len(set(copias.values())) == 1, sorted(copias)
+def test_es_el_mismo_modulo_en_las_cuatro_skills():
+    """Cada skill se instala como una carpeta aparte, así que el corte va copiado en las cuatro (desde la fase 2, también
+    en auditor-seguridad, que lo usa en ajustes.py). Cae si se separan o si falta una copia."""
+    copias = {d.parent.name: (d / "corte_red.py").read_bytes()
+              for d in (HERR_NUEVO, HERR_RED, HERR_PREPARADOR, HERR_AUDITOR)}
+    assert len(copias) == 4 and len(set(copias.values())) == 1, sorted(copias)
 
 
 if __name__ == "__main__":

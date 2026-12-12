@@ -1,0 +1,331 @@
+# GENERADA por herramientas/generar_reglas.py desde comun_seguridad.py: no la edites a mano.
+rules:
+  - id: ruta-de-fichero-del-usuario
+    languages: [python]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Una ruta de fichero que sale de la petición llega a una apertura, lectura, envío o borrado. Alguien
+      puede pedir «../../» y leer (o borrar) cualquier fichero que el servidor alcance. Usa
+      send_from_directory o resuelve la ruta y comprueba que queda dentro de la carpeta permitida.
+    metadata:
+      categoria: C12
+      familia: flujo
+      category: security
+      confidence: MEDIUM
+      impact: HIGH
+      likelihood: MEDIUM
+      generada_de: comun_seguridad.SUMIDEROS
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$ATTR
+              - pattern: $OBJ.$REQ.$ATTR
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $ATTR
+              regex: '^(args|form|values|json|data|files|cookies|headers|GET|POST|COOKIES|META|body|query_params|path_params|view_args|query_string|stream|FILES)$'
+      - patterns:
+          - pattern: $REQ.$METODO(...)
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $METODO
+              regex: '^(get_json|get_data|json|form|body)$'
+      - patterns:
+          - pattern-inside: |
+              @$APP.$RUTA(...)
+              def $F(..., $P, ...):
+                  ...
+          - metavariable-regex:
+              metavariable: $RUTA
+              regex: '^(get|post|put|patch|delete|route|api_route|websocket)$'
+          - metavariable-regex:
+              metavariable: $P
+              regex: '^(?!(request|req|peticion|solicitud|self|cls|db|session)$).*'
+          - pattern: $P
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: secure_filename(...)
+          - pattern: safe_join(...)
+          - pattern: os.path.basename(...)
+          - pattern: basename(...)
+      - patterns:
+          - pattern: $LISTA.get(...)
+          - metavariable-regex:
+              metavariable: $LISTA
+              regex: '^[A-Z][A-Z0-9_]*$'
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: $COMPRUEBA($X, ...)
+              - pattern: $MOD.$COMPRUEBA($X, ...)
+              - pattern: $COMPRUEBA([..., $X, ...])
+              - pattern: $MOD.$COMPRUEBA([..., $X, ...])
+              - pattern: $COMPRUEBA($X, ...).$ATRIBUTO
+              - pattern: $MOD.$COMPRUEBA($X, ...).$ATRIBUTO
+          - metavariable-regex:
+              metavariable: $COMPRUEBA
+              regex: '(?i)^(is_|es_|has_|tiene_|check|comprob|valid|verif|allowed|permit|url_has_allowed|url_is_safe|safe_url|startswith|relative_to|urlparse|urlsplit)'
+          - focus-metavariable: $X
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: $X.startswith(...)
+              - pattern: $X.is_relative_to(...)
+              - pattern: $X.relative_to(...)
+          - focus-metavariable: $X
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: os.path.commonpath([..., $X, ...])
+              - pattern: commonpath([..., $X, ...])
+          - focus-metavariable: $X
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: $X in $LISTA
+              - pattern: $X not in $LISTA
+          - metavariable-regex:
+              metavariable: $X
+              regex: '^[A-Za-z_][A-Za-z0-9_]*$'
+          - focus-metavariable: $X
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: open($X, ...)
+              - pattern: open(..., path=$X, ...)
+              - pattern: open(..., url=$X, ...)
+              - pattern: open(..., filename=$X, ...)
+              - pattern: open(..., file=$X, ...)
+              - pattern: open(..., cmd=$X, ...)
+              - pattern: open(..., args=$X, ...)
+              - pattern: open(..., source=$X, ...)
+              - pattern: io.open($X, ...)
+              - pattern: io.open(..., path=$X, ...)
+              - pattern: io.open(..., url=$X, ...)
+              - pattern: io.open(..., filename=$X, ...)
+              - pattern: io.open(..., file=$X, ...)
+              - pattern: io.open(..., cmd=$X, ...)
+              - pattern: io.open(..., args=$X, ...)
+              - pattern: io.open(..., source=$X, ...)
+              - pattern: codecs.open($X, ...)
+              - pattern: codecs.open(..., path=$X, ...)
+              - pattern: codecs.open(..., url=$X, ...)
+              - pattern: codecs.open(..., filename=$X, ...)
+              - pattern: codecs.open(..., file=$X, ...)
+              - pattern: codecs.open(..., cmd=$X, ...)
+              - pattern: codecs.open(..., args=$X, ...)
+              - pattern: codecs.open(..., source=$X, ...)
+              - pattern: aiofiles.open($X, ...)
+              - pattern: aiofiles.open(..., path=$X, ...)
+              - pattern: aiofiles.open(..., url=$X, ...)
+              - pattern: aiofiles.open(..., filename=$X, ...)
+              - pattern: aiofiles.open(..., file=$X, ...)
+              - pattern: aiofiles.open(..., cmd=$X, ...)
+              - pattern: aiofiles.open(..., args=$X, ...)
+              - pattern: aiofiles.open(..., source=$X, ...)
+              - pattern: os.open($X, ...)
+              - pattern: os.open(..., path=$X, ...)
+              - pattern: os.open(..., url=$X, ...)
+              - pattern: os.open(..., filename=$X, ...)
+              - pattern: os.open(..., file=$X, ...)
+              - pattern: os.open(..., cmd=$X, ...)
+              - pattern: os.open(..., args=$X, ...)
+              - pattern: os.open(..., source=$X, ...)
+              - pattern: send_file($X, ...)
+              - pattern: send_file(..., path=$X, ...)
+              - pattern: send_file(..., url=$X, ...)
+              - pattern: send_file(..., filename=$X, ...)
+              - pattern: send_file(..., file=$X, ...)
+              - pattern: send_file(..., cmd=$X, ...)
+              - pattern: send_file(..., args=$X, ...)
+              - pattern: send_file(..., source=$X, ...)
+              - pattern: $MODULO.send_file($X, ...)
+              - pattern: $MODULO.send_file(..., path=$X, ...)
+              - pattern: $MODULO.send_file(..., url=$X, ...)
+              - pattern: $MODULO.send_file(..., filename=$X, ...)
+              - pattern: $MODULO.send_file(..., file=$X, ...)
+              - pattern: $MODULO.send_file(..., cmd=$X, ...)
+              - pattern: $MODULO.send_file(..., args=$X, ...)
+              - pattern: $MODULO.send_file(..., source=$X, ...)
+              - pattern: flask.send_file($X, ...)
+              - pattern: flask.send_file(..., path=$X, ...)
+              - pattern: flask.send_file(..., url=$X, ...)
+              - pattern: flask.send_file(..., filename=$X, ...)
+              - pattern: flask.send_file(..., file=$X, ...)
+              - pattern: flask.send_file(..., cmd=$X, ...)
+              - pattern: flask.send_file(..., args=$X, ...)
+              - pattern: flask.send_file(..., source=$X, ...)
+              - pattern: FileResponse($X, ...)
+              - pattern: FileResponse(..., path=$X, ...)
+              - pattern: FileResponse(..., url=$X, ...)
+              - pattern: FileResponse(..., filename=$X, ...)
+              - pattern: FileResponse(..., file=$X, ...)
+              - pattern: FileResponse(..., cmd=$X, ...)
+              - pattern: FileResponse(..., args=$X, ...)
+              - pattern: FileResponse(..., source=$X, ...)
+              - pattern: $MODULO.FileResponse($X, ...)
+              - pattern: $MODULO.FileResponse(..., path=$X, ...)
+              - pattern: $MODULO.FileResponse(..., url=$X, ...)
+              - pattern: $MODULO.FileResponse(..., filename=$X, ...)
+              - pattern: $MODULO.FileResponse(..., file=$X, ...)
+              - pattern: $MODULO.FileResponse(..., cmd=$X, ...)
+              - pattern: $MODULO.FileResponse(..., args=$X, ...)
+              - pattern: $MODULO.FileResponse(..., source=$X, ...)
+              - pattern: starlette.responses.FileResponse($X, ...)
+              - pattern: starlette.responses.FileResponse(..., path=$X, ...)
+              - pattern: starlette.responses.FileResponse(..., url=$X, ...)
+              - pattern: starlette.responses.FileResponse(..., filename=$X, ...)
+              - pattern: starlette.responses.FileResponse(..., file=$X, ...)
+              - pattern: starlette.responses.FileResponse(..., cmd=$X, ...)
+              - pattern: starlette.responses.FileResponse(..., args=$X, ...)
+              - pattern: starlette.responses.FileResponse(..., source=$X, ...)
+              - pattern: django.http.FileResponse($X, ...)
+              - pattern: django.http.FileResponse(..., path=$X, ...)
+              - pattern: django.http.FileResponse(..., url=$X, ...)
+              - pattern: django.http.FileResponse(..., filename=$X, ...)
+              - pattern: django.http.FileResponse(..., file=$X, ...)
+              - pattern: django.http.FileResponse(..., cmd=$X, ...)
+              - pattern: django.http.FileResponse(..., args=$X, ...)
+              - pattern: django.http.FileResponse(..., source=$X, ...)
+              - pattern: os.remove($X, ...)
+              - pattern: os.remove(..., path=$X, ...)
+              - pattern: os.remove(..., url=$X, ...)
+              - pattern: os.remove(..., filename=$X, ...)
+              - pattern: os.remove(..., file=$X, ...)
+              - pattern: os.remove(..., cmd=$X, ...)
+              - pattern: os.remove(..., args=$X, ...)
+              - pattern: os.remove(..., source=$X, ...)
+              - pattern: os.unlink($X, ...)
+              - pattern: os.unlink(..., path=$X, ...)
+              - pattern: os.unlink(..., url=$X, ...)
+              - pattern: os.unlink(..., filename=$X, ...)
+              - pattern: os.unlink(..., file=$X, ...)
+              - pattern: os.unlink(..., cmd=$X, ...)
+              - pattern: os.unlink(..., args=$X, ...)
+              - pattern: os.unlink(..., source=$X, ...)
+              - pattern: os.rmdir($X, ...)
+              - pattern: os.rmdir(..., path=$X, ...)
+              - pattern: os.rmdir(..., url=$X, ...)
+              - pattern: os.rmdir(..., filename=$X, ...)
+              - pattern: os.rmdir(..., file=$X, ...)
+              - pattern: os.rmdir(..., cmd=$X, ...)
+              - pattern: os.rmdir(..., args=$X, ...)
+              - pattern: os.rmdir(..., source=$X, ...)
+              - pattern: os.rename($X, ...)
+              - pattern: os.rename(..., path=$X, ...)
+              - pattern: os.rename(..., url=$X, ...)
+              - pattern: os.rename(..., filename=$X, ...)
+              - pattern: os.rename(..., file=$X, ...)
+              - pattern: os.rename(..., cmd=$X, ...)
+              - pattern: os.rename(..., args=$X, ...)
+              - pattern: os.rename(..., source=$X, ...)
+              - pattern: os.listdir($X, ...)
+              - pattern: os.listdir(..., path=$X, ...)
+              - pattern: os.listdir(..., url=$X, ...)
+              - pattern: os.listdir(..., filename=$X, ...)
+              - pattern: os.listdir(..., file=$X, ...)
+              - pattern: os.listdir(..., cmd=$X, ...)
+              - pattern: os.listdir(..., args=$X, ...)
+              - pattern: os.listdir(..., source=$X, ...)
+              - pattern: os.scandir($X, ...)
+              - pattern: os.scandir(..., path=$X, ...)
+              - pattern: os.scandir(..., url=$X, ...)
+              - pattern: os.scandir(..., filename=$X, ...)
+              - pattern: os.scandir(..., file=$X, ...)
+              - pattern: os.scandir(..., cmd=$X, ...)
+              - pattern: os.scandir(..., args=$X, ...)
+              - pattern: os.scandir(..., source=$X, ...)
+              - pattern: os.stat($X, ...)
+              - pattern: os.stat(..., path=$X, ...)
+              - pattern: os.stat(..., url=$X, ...)
+              - pattern: os.stat(..., filename=$X, ...)
+              - pattern: os.stat(..., file=$X, ...)
+              - pattern: os.stat(..., cmd=$X, ...)
+              - pattern: os.stat(..., args=$X, ...)
+              - pattern: os.stat(..., source=$X, ...)
+              - pattern: shutil.rmtree($X, ...)
+              - pattern: shutil.rmtree(..., path=$X, ...)
+              - pattern: shutil.rmtree(..., url=$X, ...)
+              - pattern: shutil.rmtree(..., filename=$X, ...)
+              - pattern: shutil.rmtree(..., file=$X, ...)
+              - pattern: shutil.rmtree(..., cmd=$X, ...)
+              - pattern: shutil.rmtree(..., args=$X, ...)
+              - pattern: shutil.rmtree(..., source=$X, ...)
+              - pattern: shutil.copy($X, ...)
+              - pattern: shutil.copy(..., path=$X, ...)
+              - pattern: shutil.copy(..., url=$X, ...)
+              - pattern: shutil.copy(..., filename=$X, ...)
+              - pattern: shutil.copy(..., file=$X, ...)
+              - pattern: shutil.copy(..., cmd=$X, ...)
+              - pattern: shutil.copy(..., args=$X, ...)
+              - pattern: shutil.copy(..., source=$X, ...)
+              - pattern: shutil.copyfile($X, ...)
+              - pattern: shutil.copyfile(..., path=$X, ...)
+              - pattern: shutil.copyfile(..., url=$X, ...)
+              - pattern: shutil.copyfile(..., filename=$X, ...)
+              - pattern: shutil.copyfile(..., file=$X, ...)
+              - pattern: shutil.copyfile(..., cmd=$X, ...)
+              - pattern: shutil.copyfile(..., args=$X, ...)
+              - pattern: shutil.copyfile(..., source=$X, ...)
+              - pattern: shutil.copytree($X, ...)
+              - pattern: shutil.copytree(..., path=$X, ...)
+              - pattern: shutil.copytree(..., url=$X, ...)
+              - pattern: shutil.copytree(..., filename=$X, ...)
+              - pattern: shutil.copytree(..., file=$X, ...)
+              - pattern: shutil.copytree(..., cmd=$X, ...)
+              - pattern: shutil.copytree(..., args=$X, ...)
+              - pattern: shutil.copytree(..., source=$X, ...)
+              - pattern: shutil.move($X, ...)
+              - pattern: shutil.move(..., path=$X, ...)
+              - pattern: shutil.move(..., url=$X, ...)
+              - pattern: shutil.move(..., filename=$X, ...)
+              - pattern: shutil.move(..., file=$X, ...)
+              - pattern: shutil.move(..., cmd=$X, ...)
+              - pattern: shutil.move(..., args=$X, ...)
+              - pattern: shutil.move(..., source=$X, ...)
+              - pattern: tarfile.open($X, ...)
+              - pattern: tarfile.open(..., path=$X, ...)
+              - pattern: tarfile.open(..., url=$X, ...)
+              - pattern: tarfile.open(..., filename=$X, ...)
+              - pattern: tarfile.open(..., file=$X, ...)
+              - pattern: tarfile.open(..., cmd=$X, ...)
+              - pattern: tarfile.open(..., args=$X, ...)
+              - pattern: tarfile.open(..., source=$X, ...)
+              - pattern: zipfile.ZipFile($X, ...)
+              - pattern: zipfile.ZipFile(..., path=$X, ...)
+              - pattern: zipfile.ZipFile(..., url=$X, ...)
+              - pattern: zipfile.ZipFile(..., filename=$X, ...)
+              - pattern: zipfile.ZipFile(..., file=$X, ...)
+              - pattern: zipfile.ZipFile(..., cmd=$X, ...)
+              - pattern: zipfile.ZipFile(..., args=$X, ...)
+              - pattern: zipfile.ZipFile(..., source=$X, ...)
+              - pattern: pathlib.Path.open($X, ...)
+              - pattern: pathlib.Path.open(..., path=$X, ...)
+              - pattern: pathlib.Path.open(..., url=$X, ...)
+              - pattern: pathlib.Path.open(..., filename=$X, ...)
+              - pattern: pathlib.Path.open(..., file=$X, ...)
+              - pattern: pathlib.Path.open(..., cmd=$X, ...)
+              - pattern: pathlib.Path.open(..., args=$X, ...)
+              - pattern: pathlib.Path.open(..., source=$X, ...)
+              - pattern: glob.glob($X, ...)
+              - pattern: glob.glob(..., path=$X, ...)
+              - pattern: glob.glob(..., url=$X, ...)
+              - pattern: glob.glob(..., filename=$X, ...)
+              - pattern: glob.glob(..., file=$X, ...)
+              - pattern: glob.glob(..., cmd=$X, ...)
+              - pattern: glob.glob(..., args=$X, ...)
+              - pattern: glob.glob(..., source=$X, ...)
+              - pattern: $X.open(...)
+              - pattern: $X.read_text(...)
+              - pattern: $X.read_bytes(...)
+              - pattern: $X.write_text(...)
+              - pattern: $X.write_bytes(...)
+              - pattern: $X.unlink(...)
+              - pattern: $X.rmdir(...)
+              - pattern: $X.iterdir(...)
+          - focus-metavariable: $X

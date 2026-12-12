@@ -1,0 +1,80 @@
+# GENERADA por herramientas/generar_reglas.py desde comun_seguridad.py: no la edites a mano.
+rules:
+  - id: eval-con-datos-del-usuario
+    languages: [python]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Se evalúa como código Python algo que sale del usuario: puede ejecutar lo que quiera en el servidor.
+    metadata:
+      categoria: C4
+      familia: flujo
+      category: security
+      confidence: MEDIUM
+      impact: HIGH
+      likelihood: MEDIUM
+      generada_de: comun_seguridad.SUMIDEROS
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$ATTR
+              - pattern: $OBJ.$REQ.$ATTR
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $ATTR
+              regex: '^(args|form|values|json|data|files|cookies|headers|GET|POST|COOKIES|META|body|query_params|path_params|view_args|query_string|stream|FILES)$'
+      - patterns:
+          - pattern: $REQ.$METODO(...)
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: '^(request|req|peticion|solicitud)$'
+          - metavariable-regex:
+              metavariable: $METODO
+              regex: '^(get_json|get_data|json|form|body)$'
+      - patterns:
+          - pattern-inside: |
+              @$APP.$RUTA(...)
+              def $F(..., $P, ...):
+                  ...
+          - metavariable-regex:
+              metavariable: $RUTA
+              regex: '^(get|post|put|patch|delete|route|api_route|websocket)$'
+          - metavariable-regex:
+              metavariable: $P
+              regex: '^(?!(request|req|peticion|solicitud|self|cls|db|session)$).*'
+          - pattern: $P
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: int(...)
+          - pattern: float(...)
+          - pattern: ast.literal_eval(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: eval($X, ...)
+              - pattern: eval(..., path=$X, ...)
+              - pattern: eval(..., url=$X, ...)
+              - pattern: eval(..., filename=$X, ...)
+              - pattern: eval(..., file=$X, ...)
+              - pattern: eval(..., cmd=$X, ...)
+              - pattern: eval(..., args=$X, ...)
+              - pattern: eval(..., source=$X, ...)
+              - pattern: exec($X, ...)
+              - pattern: exec(..., path=$X, ...)
+              - pattern: exec(..., url=$X, ...)
+              - pattern: exec(..., filename=$X, ...)
+              - pattern: exec(..., file=$X, ...)
+              - pattern: exec(..., cmd=$X, ...)
+              - pattern: exec(..., args=$X, ...)
+              - pattern: exec(..., source=$X, ...)
+              - pattern: compile($X, ...)
+              - pattern: compile(..., path=$X, ...)
+              - pattern: compile(..., url=$X, ...)
+              - pattern: compile(..., filename=$X, ...)
+              - pattern: compile(..., file=$X, ...)
+              - pattern: compile(..., cmd=$X, ...)
+              - pattern: compile(..., args=$X, ...)
+              - pattern: compile(..., source=$X, ...)
+          - focus-metavariable: $X

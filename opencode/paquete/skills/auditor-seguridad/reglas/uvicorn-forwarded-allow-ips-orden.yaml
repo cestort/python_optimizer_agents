@@ -1,0 +1,30 @@
+rules:
+  - id: uvicorn-forwarded-allow-ips-orden
+    languages: [generic]
+    severity: WARNING
+    message: >-
+      --forwarded-allow-ips '*' (o FORWARDED_ALLOW_IPS=*) hace que uvicorn crea las cabeceras X-Forwarded-* de
+      CUALQUIERA. Si no hay siempre un proxy propio delante, alguien puede falsear su IP o el esquema. Pon la IP del
+      proxy.
+    paths:
+      include:
+        - "*.sh"
+        - "*.txt"
+        - "*.toml"
+        - "*.yml"
+        - "*.yaml"
+        - "*.ini"
+        - "*.cfg"
+        - "*.env*"
+        - "Dockerfile*"
+        - "Procfile*"
+        - "Makefile"
+    metadata:
+      categoria: A8
+      familia: inventario
+      category: security
+      confidence: MEDIUM
+      impact: MEDIUM
+      likelihood: MEDIUM
+      cwe: "CWE-348: Use of Less Trusted Source"
+    pattern-regex: (?i)(--forwarded-allow-ips[= ]+["']?\*|FORWARDED_ALLOW_IPS\s*[=:]\s*["']?\*)

@@ -1,6 +1,6 @@
 ---
 name: red-de-pruebas
-description: Antes de que nadie cambie código Python (Django, Flask o FastAPI), fija el comportamiento actual de las funciones y vistas que se van a tocar y demuestra que la red caza fallos. Mide la cobertura de ramas antes y después, graba el «oro» (cada llamada con su resultado o su excepción) y las instantáneas HTTP normalizadas, añade pruebas de caracterización con esperados literales (a mano, con hypothesis o con CrossHair), detecta pruebas vacías, siembra fallos pequeños (centinela) y pasa mutación con cosmic-ray. Trabaja en una copia (git worktree sin rama remota) y nunca toca el código de producción. Lo que no logra cubrir lo declara «sin red». Úsala antes de refactorizar o corregir código Python, cuando haya que demostrar luego que un cambio no altera el comportamiento.
+description: Antes de que nadie cambie código Python (Django, Flask o FastAPI), fija el comportamiento actual de las funciones y vistas que se van a tocar y demuestra que la red caza fallos. Mide la cobertura de ramas antes y después, graba el «oro» (cada llamada con su resultado o su excepción) y las instantáneas HTTP normalizadas, añade pruebas de caracterización con esperados literales (a mano, con hypothesis o con CrossHair), detecta pruebas vacías, siembra fallos pequeños (centinela) y pasa mutación con cosmic-ray. Trabaja en una copia (git worktree sin rama remota) y nunca toca el código de producción. Lo que no logra cubrir lo declara «sin red». Antes de un arreglo de seguridad, además, graba la caracterización de seguridad (matriz rol × ruta, cabeceras, cookies y errores de hoy) y una prueba de ataque por hallazgo elegido que falla hoy por la propiedad, con su señal de llegada, por el camino de producción del adaptador. Úsala antes de refactorizar o corregir código Python, cuando haya que demostrar luego que un cambio no altera el comportamiento o que cierra un fallo de seguridad.
 ---
 
 # Red de pruebas
@@ -71,6 +71,10 @@ Todas tienen `--help` y `--autoprueba` (un caso que debe pasar y otro que debe f
 | `contar_consultas.py` | Plugin de pytest (`-p contar_consultas --consultas-informe=F.json`): cuenta las sentencias SQL de la fase «call» de cada prueba (SQLAlchemy, Django, sqlite3). `red.py` lo usa para comprobar que oro_plugin no añade consultas. |
 | `_trazas_sqlite.py` | Un solo enganche a `sqlite3.connect` compartido por oro_plugin y contar_consultas (una conexión solo admite una traza). |
 | `red.py` | Orquesta todo y escribe `<salida>/red/informe.md` y `red.json` (contrato 3). |
+| `caracterizar.py` | (S3, seguridad) Graba con el Python del proyecto la matriz rol × ruta × método (contrato 6), las cabeceras de seguridad, las cookies y el 404 tal como son hoy; `--comparar` lista lo que cambió después del arreglo. |
+| `prueba_ataque.py` | (S3, seguridad) Genera la prueba de ataque de cada hallazgo elegido desde `fuente.reproduccion` (contrato 9), comprueba las que escribe el modelo y las ejecuta (`--correr`). Escribe `ataques.json` con las huellas. |
+| `apoyo_ataque.py` | (S3) Lo que importan las pruebas de ataque: la aplicación del adaptador, los escenarios, la señal de llegada (`normal` y `propiedad`) y los predicados. Va copiado junto a ellas. |
+| `marcha_comun.py` | (S3) El mismo fichero, byte a byte, que en el preparador, el auditor y el verificador: ficha, adaptador, clientes y pasos. |
 
 Instalación de las herramientas (una vez, en tu carpeta, no en el proyecto):
 ```bash
@@ -141,6 +145,101 @@ Lee el informe y **actúa**:
 - Las órdenes exactas (están en el informe) y las versiones.
 - Limpieza: nada escuchando, ninguna copia temporal de centinela o mutación (red.py las borra; con
   `--conservar-trabajo` se quedan).
+
+## Seguridad (fase 2, S3): antes de que el corrector toque nada
+
+Te piden la red de un arreglo de seguridad: la persona eligió unos hallazgos del auditor y el corrector los va a
+arreglar. Además de lo de arriba (oro, instantáneas y centinela de los ficheros que se van a tocar, si el orquestador
+te los da como objetivos), dejas:
+
+### 1. La caracterización de seguridad (§4.C.1)
+Con el **Python del proyecto**, desde la copia en el commit base:
+```
+<python del proyecto> herramientas/caracterizar.py --grabar --seguridad <seg> --raiz <copia> \
+    --salida <seg>/caracterizacion.json
+```
+Graba, desde la base reiniciada en cada celda, el código, la redirección y si cambió la base de cada ruta × método ×
+rol (contrato 6), las cabeceras de seguridad, las cookies (sin valores) y el 404. Grábala dos veces y compáralas
+(`--comparar a.json b.json`): tiene que salir 0 cambios; si no, la aplicación no es determinista con ese adaptador y
+lo dices. Lo que no se pudo pedir sale en `no_comprobado`. La comparación con el después la hace la herramienta
+(`--comparar`) y la juzga `declaracion.py` del corrector, nunca el modelo.
+
+### 2. Una prueba de ataque por hallazgo elegido (contrato 9)
+```
+python herramientas/prueba_ataque.py --generar --seguridad <seg> --decisiones <seg>/decisiones.json
+```
+Escribe `<seg>/ataques/test_ataque_<id>.py` para cada hallazgo de en_marcha.py con `fuente.reproduccion`, y copia al
+lado `apoyo_ataque.py`, `marcha_comun.py`, `corte_red.py` y un `pytest.ini` propio. Lo que sale en «a_mano»
+(hallazgos estáticos, de la lectura o sin plantilla) **lo escribes tú** con la misma forma:
+```python
+"""Prueba de ataque (contrato 9).
+
+id: lectura/sql-con-datos-del-usuario:tienda/web.py:120
+categoria: C1
+propiedad: la búsqueda no devuelve productos ocultos con una inyección en «q»
+origen: modelo
+"""
+import sys
+from pathlib import Path
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import apoyo_ataque as aa  # noqa: E402
+
+
+def test_ataque():
+    with aa.Ataque(__file__) as a:                      # la app sale de aplicacion() del adaptador
+        a.preparar([("cliente", "A")], [])
+        cli = a.cliente("cliente", "A")
+        r = cli.pedir("GET", "/buscar?q=taza")
+        a.normal(aa.entra(r, a.ficha) and "Taza" in r.texto, "una búsqueda normal encuentra lo que hay")
+        r = cli.pedir("GET", "/buscar?q=" + "%27%20OR%201%3D1%20--%20")
+        a.propiedad("Producto oculto" not in r.texto, "la inyección no devuelve los productos ocultos")
+```
+- **Camino de producción:** nada de importar las vistas o las funciones del proyecto; se pide a la aplicación.
+- **Lo normal primero** (`a.normal`): el dueño ve su recurso, la búsqueda normal encuentra, la página responde.
+  Sin eso la prueba podría pasar en vacío (una aplicación rota «cierra» todos los fallos).
+- **La aserción, solo la propiedad** (`a.propiedad`): no fijes textos, órdenes ni códigos concretos que un arreglo
+  correcto podría cambiar (un 403 o un 404 valen igual para «B no lo ve»).
+- Para reproducir pasos del contrato 8 tal cual: `a.escenario(preparacion, pasos)` devuelve las respuestas.
+- **Una escritura en una prueba de acceso, IDOR, inyección… lleva el token CSRF de su propia sesión**
+  (`campos, cab = a.token_csrf(cli, "<página con el formulario>")`): la prueba mide su propiedad, no el CSRF. Si no, el
+  arreglo del CSRF tapa el del fallo que mides y los tres pasos lo dan NO COMPROBADO. Las generadas ya lo hacen.
+- **Que no dependa de otro arreglo:** cada prueba tiene que fallar en la base y pasar con SU arreglo solo. Si su
+  propiedad la cerraría también otro arreglo (un 403 general, un CSRF), elige una señal que solo cambie con el suyo.
+- **El cliente de `a.cliente(...)` pone solo el token CSRF de su sesión en cada escritura con sesión de cookie**
+  (formulario, JSON o multipart con `crudo_bytes`). Solo la prueba del propio CSRF lo quita (`a.cliente(..., token=False)`
+  o `pedir(..., token=False)`). Si una escritura recibe un rechazo de CSRF, queda en la señal (`csrf_rechazado`) y
+  `tres_pasos.py` lo dice en su motivo.
+- **Lo que no lleva prueba de ataque se apunta en `seguridad/ataques/sin_prueba.json`**, nunca en un fichero propio:
+  ```
+  python herramientas/prueba_ataque.py --sin-prueba --seguridad <seg> --hallazgo <id> --demostracion escaner       --motivo "la dependencia ya está en la versión buena en el venv: no hay ataque que enseñar"
+  ```
+  - `escaner`: lo que el camino de producción no enseña (una dependencia con la versión buena ya instalada, un secreto
+    que el adaptador siempre fija, el algoritmo de las contraseñas, un generador de números previsible). Solo para
+    hallazgos de un escáner. La entrada guarda lo que hay que repetir: la orden del escáner, la herramienta, la regla
+    y el id que tiene que desaparecer (lo repetirá el verificador de S4).
+  - `pendiente_s6`: el arreglo es un ajuste del §6 que la persona no ha confirmado. Si luego se confirma y se aplica,
+    hace falta escribir la prueba.
+  - `--comprobar` lo valida y `ataques.json` lo referencia con su huella. Un elegido de `decisiones.json` sin prueba
+    válida ni entrada aquí sale SIN CUBRIR (3).
+- **Rutas con sufijo de formato** (`/x.{format}` de DRF): `{format}` se rellena con `json`; si la ruta no lo sirve, la
+  celda sale NO COMPROBADO.
+- **Puertos del servidor local** (pruebas de cabeceras, el 404 de la caracterización): `--puertos`; si no,
+  `SEGURIDAD_PUERTOS` (o `ATAQUE_PUERTOS`); si no, el campo opcional `"puertos"` de la ficha; y solo al final
+  9046-9049. Ponlos en la ficha si esos están ocupados.
+
+Después, **compruébalas todas** contra la copia de hoy (Python de las herramientas; el del proyecto en `--python`):
+```
+python herramientas/prueba_ataque.py --comprobar --seguridad <seg> --raiz <copia> --python <python del proyecto>
+```
+Cada una tiene que **fallar hoy por la propiedad**, con lo normal visto. Pasar hoy, fallar en lo normal, un error de
+importación o del adaptador, o no usar `a.normal`/`a.propiedad` no valen (código 1 o 3); arréglala tú (es tu prueba) y
+vuelve a comprobar. Deja `ataques.json` con las huellas: desde aquí, nadie cambia esas pruebas.
+
+### 3. Entregar
+`caracterizacion.json`, `ataques/` con `ataques.json` (código 0) y, de la fase 1, lo que se pidió. Lo que no pudiste
+cubrir (un hallazgo sin prueba de ataque válida, celdas sin comprobar) va arriba del informe: el corrector no puede dar
+por «arreglado» un hallazgo sin prueba.
 
 ## Interfaz para el verificador
 

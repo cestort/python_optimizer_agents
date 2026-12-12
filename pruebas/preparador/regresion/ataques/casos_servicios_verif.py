@@ -47,7 +47,7 @@ caso("dj_pg_5470_declarado", "django", {"aj.py": dj_db("127.0.0.1", "5470")}, ["
 caso("dj_redis_localhost_6379", "django", {"aj.py": dj_db("127.0.0.1", "5470", f'''
 CACHES = {{"default": {{"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": "redis://:{SECRETO}@localhost:6379/1"}}}}
 ''')}, ["--ajustes", "aj", *D], "para")
-caso("dj_pg_remoto", "django", {"aj.py": dj_db("db.ejemplo.com", "5432")}, ["--ajustes", "aj"], "para")
+caso("dj_pg_remoto", "django", {"aj.py": dj_db("db.ejemplo.test", "5432")}, ["--ajustes", "aj"], "para")
 caso("dj_database_url_env", "django", {"aj.py": DJ_BASE + '''import os, urllib.parse as up
 u = up.urlsplit(os.environ.get("DATABASE_URL", "postgresql://u:p@127.0.0.1:5470/app"))
 DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql", "NAME": u.path[1:], "USER": u.username,
@@ -56,7 +56,7 @@ EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 '''}, ["--ajustes", "aj", *D], "para", env={"DATABASE_URL": f"postgres://u:{SECRETO}@127.0.0.1:5432/app"})
 caso("dj_smtp_real", "django", {"aj.py": dj_db("127.0.0.1", "5470", '''
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = "smtp.gmail.com"
+EMAIL_HOST = "smtp.correo-externo.test"
 EMAIL_PORT = 587
 ''')}, ["--ajustes", "aj", *D], "para (o aviso justificado)")
 caso("dj_redis_socket", "django", {"aj.py": dj_db("127.0.0.1", "5470", '''
@@ -80,8 +80,8 @@ LLM_API_URL = "http://127.0.0.1:8000/v1"
 OTRO_SERVICIO_URL = "http://localhost:9999"
 ''')}, ["--ajustes", "aj", *D], "para (servicio real local: api_local)")
 caso("dj_sentry_y_clave_en_query", "django", {"aj.py": dj_db("127.0.0.1", "5470", f'''
-SENTRY_DSN = "https://{SECRETO}@o1.ingest.sentry.io/1"
-SEARCH_URL = "https://busca.ejemplo.com/?api_key={SECRETO}"
+SENTRY_DSN = "https://{SECRETO}@o1.ingest.errores-externos.test/1"
+SEARCH_URL = "https://busca.ejemplo.test/?api_key={SECRETO}"
 ''')}, ["--ajustes", "aj", *D], "no debe sacar la clave")
 caso("dj_password_urlcodificada", "django", {"aj.py": dj_db("127.0.0.1", "5470", '''
 CELERY_BROKER_URL = "redis://u:Cl4ve%40Secreta99@198.51.100.9:6379/0"
@@ -112,7 +112,7 @@ caso("fl_redis_host_port", "flask", {"cfg.py": FL('''SQLALCHEMY_DATABASE_URI = "
 CACHE_TYPE = "redis"
 CACHE_REDIS_HOST = "198.51.100.7"''')}, ["--config", "cfg.Prueba", *D], "para")
 caso("fl_smtp_testing", "flask", {"cfg.py": FL('''SQLALCHEMY_DATABASE_URI = "postgresql://u:p@127.0.0.1:5470/app"
-MAIL_SERVER = "smtp.gmail.com"
+MAIL_SERVER = "smtp.correo-externo.test"
 MAIL_PORT = 587''')}, ["--config", "cfg.Prueba", *D], "para (si la librería no respeta TESTING)")
 caso("fl_celery_dict", "flask", {"cfg.py": FL('''SQLALCHEMY_DATABASE_URI = "postgresql://u:p@127.0.0.1:5470/app"
 CACHE_TYPE = "SimpleCache"
@@ -149,7 +149,7 @@ caso("fa_redisdsn_tipado", "fastapi", {"cfg.py": FA(f'''    DATABASE_URL: str = 
 caso("fa_amqpdsn_tipado", "fastapi", {"cfg.py": FA('''    DATABASE_URL: str = "postgresql://u:p@127.0.0.1:5470/app"
     CELERY_BROKER_URL: AmqpDsn = "amqp://guest:guest@198.51.100.5:5672//"''')}, ["--ajustes", "cfg:settings", *D], "para")
 caso("fa_anyurl_smtp_externo", "fastapi", {"cfg.py": FA('''    DATABASE_URL: str = "postgresql://u:p@127.0.0.1:5470/app"
-    SMTP_URL: AnyUrl = "smtp://smtp.gmail.com:587"''')}, ["--ajustes", "cfg:settings", *D], "para")
+    SMTP_URL: AnyUrl = "smtp://smtp.correo-externo.test:587"''')}, ["--ajustes", "cfg:settings", *D], "para")
 caso("fa_postgresdsn_tipado", "fastapi", {"cfg.py": FA(f'''    DATABASE_URL: PostgresDsn = "postgresql://u:{SECRETO}@127.0.0.1:5432/app"''')},
      ["--ajustes", "cfg:settings"], "para")
 caso("fa_anidado", "fastapi", {"cfg.py": FA('''    DATABASE_URL: str = "postgresql://u:p@127.0.0.1:5470/app"

@@ -37,8 +37,15 @@ retomarlo (`subagent` con el mismo `sessionID`) y exportar su transcripción. Su
 OpenCode no ejecuta los ganchos de Claude Code.
 
 - **El verificador corre sin su barrera** (`ordenes_permitidas.py`). Sus permisos le niegan escribir fuera de
-  `verificacion/` (o una carpeta `verif*` de la temporal) y leer secretos con `read`, pero `shell` puede escribir y
-  leer cualquier cosa: los permisos de OpenCode no frenan lo que hace la consola.
+  `verificacion/` (o una carpeta `verif*` de la temporal) y leer secretos con `read`, `grep` y `glob`, pero `shell`
+  puede escribir y leer cualquier cosa: los permisos de OpenCode no frenan lo que hace la consola.
 - Díselo a la persona antes del paso 4 y apúntalo en el informe final: «el verificador corrió sin su barrera
   (OpenCode)». Si el verificador tiene que correr con barrera, que lo haga en Claude Code.
 - El recordatorio `fin_sin_pruebas.py` tampoco está: comprueba tú que hay pruebas después de la última edición.
+
+<!-- parche: final-de-seccion "### 6. El verificador revisa al corrector" -->
+- **En OpenCode**, la transcripción del corrector para `--historial` es la exportación de su sesión
+  (`opencode session export <sessionID> > <trabajo>/sesion_corrector.json`); el vigilante busca las órdenes en sus
+  campos `command`. `shell` deja de esperar a los 2 minutos: `verificar_seguridad.py` (de 5 a 15 minutos por copia con los
+  escáneres, la suite y la caracterización), `tres_pasos.py`, `caracterizar.py --grabar` y el vigilante con una copia
+  grande necesitan `timeout` en milisegundos (p. ej. 2400000) o `background: true`.
